@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache">
+<meta name="kite-ver" content="91">   <!-- súbelo a la vez que KITE_VER de escenario.js -->
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b2a3a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:; connect-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:">
+<meta name="robots" content="noindex">
+<title>THE BEACH · prueba</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icono-180.png">
+<link rel="icon" type="image/png" href="icono-192.png">
+<meta name="apple-mobile-web-app-title" content="THE BEACH">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Special+Elite&family=Barlow+Condensed:wght@500;700&display=swap">
+<style>
+  :root { --lima: #c6f432; --mink: #0d1620; --paper: #f7f3ea; --sun: #ffc56b; --coral: #ff5a4e;
+    --display: 'Anton', 'Impact', 'Arial Narrow Bold', sans-serif; --stamp: 'Special Elite', 'Courier New', monospace; --mbody: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b2a3a; color: #fff;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; filter: saturate(1.18) contrast(1.06); }
+
+  /* HUD */
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  #hud[hidden] { display: none; }
+  .tl { position: absolute; left: max(14px, env(safe-area-inset-left)); top: calc(10px + env(safe-area-inset-top)); text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+  .tl b { display: block; font-size: 13px; letter-spacing: .08em; font-weight: 800; }
+  #place { max-width: calc(100vw - 172px); }   /* que no se meta debajo del mapa */
+  .tl small { display: block; font-size: 11px; letter-spacing: .06em; margin-top: 2px; opacity: .95; }
+  #spd { font-size: 24px; font-weight: 900; letter-spacing: .02em; line-height: 1.05; margin-top: 4px; }
+  #spd em { font-style: normal; font-size: 11px; letter-spacing: .1em; font-weight: 700; margin-left: 4px; }
+  #sail { display: inline-block; margin-top: 4px; font-size: 11px; font-weight: 800; letter-spacing: .14em; padding: 2px 7px; background: rgba(13,22,32,.45); border-radius: 3px; }
+  #sail.nogo { background: rgba(255,90,78,.75); }
+  .meter { margin-top: 6px; width: 120px; }
+  .meter span { display: block; font-size: 9px; letter-spacing: .12em; font-weight: 700; }
+  .meter i { display: block; height: 4px; background: rgba(255,255,255,.28); border-radius: 3px; overflow: hidden; margin-top: 2px; }
+  .meter i em { display: block; height: 100%; width: 0%; background: var(--lima); }
+  .tr { position: absolute; right: max(14px, env(safe-area-inset-right)); top: calc(10px + env(safe-area-inset-top)); text-align: right; text-shadow: 0 1px 3px rgba(0,0,0,.6); display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .tr b { font-size: 24px; font-weight: 900; display: block; line-height: 1; }
+  .tr small { font-size: 10px; letter-spacing: .14em; }
+  #map { width: 150px; height: 112px; border: 1.5px solid rgba(255,255,255,.85); border-radius: 6px; background: #0e4a63; cursor: pointer; pointer-events: auto; touch-action: none; }
+  .tr .mapw { position: relative; pointer-events: auto; line-height: 0; } .tr .mapw::after { content: '⤢'; position: absolute; right: 5px; bottom: 5px; width: 20px; height: 20px; border-radius: 4px; background: rgba(8,20,30,.75); color: #fff; font: 700 14px/20px Arial; text-align: center; pointer-events: none; }
+  #bigmap { position: fixed; inset: 0; z-index: 40; background: #0e4a63; touch-action: none; user-select: none; -webkit-user-select: none; } #bigmap[hidden] { display: none; } #bigmap canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+  #bigmap button { border: 0; border-radius: 8px; background: rgba(8,20,30,.86); color: #fff; font: 700 14px system-ui, Arial; min-height: 40px; padding: 0 13px; cursor: pointer; white-space: nowrap; }
+  .bmT { position: absolute; left: max(12px, env(safe-area-inset-left)); top: calc(10px + env(safe-area-inset-top)); padding: 8px 13px; border-radius: 8px; background: rgba(8,20,30,.86); color: #fff; pointer-events: none; font: 14px system-ui, Arial; max-width: calc(100vw - 90px); } .bmT b { display: block; font-size: 17px; }
+  #bigmap .bmX { position: absolute; right: max(12px, env(safe-area-inset-right)); top: calc(10px + env(safe-area-inset-top)); width: 46px; height: 46px; padding: 0; font-size: 20px; background: #ff5a4a; }
+  .bmZ { position: absolute; right: max(12px, env(safe-area-inset-right)); top: calc(66px + env(safe-area-inset-top)); display: grid; gap: 6px; } #bigmap .bmZ button { width: 46px; height: 46px; padding: 0; font-size: 24px; }
+  .bmP { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 7px; overflow-x: auto; touch-action: pan-x; scrollbar-width: none; padding: 8px max(12px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+  #trick { position: absolute; left: 50%; top: 21%; transform: translateX(-50%); text-align: center; white-space: nowrap; font-weight: 900; font-style: italic;
+    font-size: clamp(20px, 4.6vw, 36px); text-shadow: 0 2px 8px rgba(0,0,0,.6); opacity: 0; transition: opacity .25s; }
+  #trick small { display: block; font-size: .42em; font-style: normal; letter-spacing: .16em; margin-top: 4px; }
+  #trick.clean { color: var(--lima); } #trick.fall { color: #ff6a5a; } #trick.info { color: #fff; }
+  #avViento { position: absolute; right: calc(max(14px, env(safe-area-inset-right)) + 162px); top: calc(12px + env(safe-area-inset-top)); padding: 5px 9px; border-radius: 6px; background: rgba(8,20,30,.55); color: #fff; font: 700 11px/1.25 var(--mbody, Arial); text-align: right; white-space: nowrap; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  #avViento small { display: block; font-weight: 400; font-size: 10px; }
+  @media (max-width: 520px) { #avViento { right: max(14px, env(safe-area-inset-right)); top: calc(190px + env(safe-area-inset-top)); } }
+  #msg { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); font-weight: 800; letter-spacing: .1em; font-size: 15px; text-align: center;
+    text-shadow: 0 2px 6px rgba(0,0,0,.7); opacity: 0; transition: opacity .3s; max-width: 80vw; }
+  .bb { position: absolute; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 12px; pointer-events: auto; }
+  .lnk { font: 700 14px var(--mbody); color: #0d1620; background: var(--sun); border: 0; border-radius: 4px; padding: 4px 10px; margin-left: 4px; cursor: pointer; }
+  .bb button { width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.85); background: rgba(0,0,0,.18); color: #fff; font-size: 15px; display: grid; place-items: center; cursor: pointer; padding: 0; }
+
+  /* sticks: aro fino con flechas y palabras, bola que sigue al dedo (como en el wake) */
+  .stick { position: absolute; bottom: calc(22px + env(safe-area-inset-bottom)); width: 140px; height: 140px; }
+  #stL { left: max(18px, env(safe-area-inset-left)); width: 220px; height: 124px; } #stR { right: max(18px, env(safe-area-inset-right)); }
+  #stL .knob { display: none; } #stL .bar { fill: #1b2126; stroke: rgba(255,255,255,.9); stroke-width: 1.3; } #stL .ln { stroke: rgba(255,255,255,.55); stroke-width: 1; }
+  #stL .loop { fill: none; stroke: #ff9d2e; stroke-width: 2.5; } #stL.on .bar { stroke: var(--lima); }
+  .stick svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .stick svg .rim { fill: rgba(10,53,65,.14); stroke: rgba(255,255,255,.85); stroke-width: 1.3; }
+  .stick svg path { fill: none; stroke: rgba(255,255,255,.9); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .stick svg text { fill: #fff; font: 700 9px Arial, Helvetica, sans-serif; letter-spacing: .5px; text-anchor: middle; paint-order: stroke; stroke: rgba(3,41,52,.55); stroke-width: 2px; }
+  .stick .knob { position: absolute; left: calc(50% - 21px); top: calc(50% - 21px); width: 42px; height: 42px; border-radius: 50%; border: 1.3px solid rgba(255,255,255,.9);
+    background: rgba(216,239,155,.12); display: grid; place-items: center; font: 800 10px Arial, sans-serif; color: #eef7d8; text-shadow: 0 1px 3px rgba(3,41,52,.7); will-change: transform; }
+  .stick.on svg .rim { stroke: var(--lima); }
+  .stick.on .knob { background: rgba(216,239,155,.32); border-color: var(--lima); }
+  .stick.air svg .rim { stroke: #58dfff; fill: rgba(23,106,186,.2); }
+  /* salto (mantén y suelta) y, en el aire, los botones de trucos en su sitio */
+  #bJump { position: absolute; right: max(46px, env(safe-area-inset-right)); bottom: calc(180px + env(safe-area-inset-bottom)); width: 78px; height: 78px; border-radius: 50%;
+    border: 2px solid var(--lima); color: #fff; font: 900 13px Arial, sans-serif; letter-spacing: .5px; pointer-events: auto; touch-action: none;
+    background: radial-gradient(circle, rgba(216,239,155,.55) calc(var(--c, 0) * 70%), rgba(10,53,65,.3) calc(var(--c, 0) * 70% + 1%)); }
+  .nickrow.falta { animation: falta .5s; } .nickrow.falta input { border-color: #ff5a4e; box-shadow: 0 0 0 3px rgba(255,90,78,.45); } @keyframes falta { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
+  #bLad { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(112px + env(safe-area-inset-bottom)); padding: 14px 20px; border-radius: 30px; border: 2.5px solid #fff; background: rgba(242,194,26,.92); color: #15171a; font: 900 15px/1 system-ui, sans-serif; letter-spacing: .04em; white-space: nowrap; pointer-events: auto; z-index: 3; } #bLad[hidden] { display: none; }
+  @media (max-width: 520px) and (orientation: portrait) { #bLad { bottom: calc(330px + env(safe-area-inset-bottom)); } }
+  #guia { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); background: rgba(4,16,26,.72); overflow: auto; } #guia[hidden], #instBtn[hidden], #guia [hidden] { display: none; }
+  .gcaja { max-width: 460px; background: #0d1f2d; border: 2px solid var(--lima); border-radius: 14px; padding: 14px 18px; font: 500 15px/1.35 system-ui, sans-serif; } .gcaja .gt { font: 400 26px/1 var(--display); } .gcaja p { margin: 8px 0; } .gcaja ol { margin: 6px 0 10px; padding-left: 22px; } .gcaja li { margin: 7px 0; } .gcaja svg { vertical-align: -5px; color: var(--lima); } .gcaja .gn { display: block; margin: 6px 0 10px; font-size: 13px; opacity: .85; }
+  #bJump.on, #bExit.on { transform: scale(.94); }
+  /* al volante: a la izquierda girar; a la derecha el gas y la vista; al lado, FRENAR (y parado, ATRÁS); encima, el naranja: SUBIR y BAJAR; en las motos, tirando del gas hacia abajo, caballito */
+  #bExit { display: none; position: absolute; width: 64px; height: 64px; border-radius: 50%; border: 2px solid var(--sun); background: rgba(255,157,46,.6); color: #fff; font: 900 11px Arial, sans-serif; letter-spacing: .5px; pointer-events: auto; touch-action: none; padding: 0; }
+  #bDoc { display: none; position: absolute; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 14px 20px; border-radius: 26px; border: 2px solid #9fc4ff; background: rgba(22,58,130,.88); color: #fff; font: 900 13px Arial, sans-serif; letter-spacing: .5px; pointer-events: auto; touch-action: none; white-space: nowrap; }
+  @media (max-width: 520px) and (orientation: portrait) { #bDoc { bottom: calc(320px + env(safe-area-inset-bottom)); } }
+  #vid { display: none; position: absolute; left: max(14px, env(safe-area-inset-left)); top: calc(118px + env(safe-area-inset-top)); align-items: center; gap: 6px; font: 900 13px Arial, sans-serif; } #vid i { font-style: normal; color: #ff5a4e; text-shadow: 0 1px 3px #000; } #vid span { width: 92px; height: 8px; border-radius: 5px; background: rgba(8,20,30,.55); overflow: hidden; box-shadow: 0 0 0 1.5px rgba(255,255,255,.75); } #vid em { display: block; height: 100%; width: 100%; background: #7bd84a; transition: width .3s; } #vid.golpe span { box-shadow: 0 0 0 3px #ff4a3d; }
+  #vid button { pointer-events: auto; touch-action: none; height: 30px; min-width: 44px; margin-left: 4px; border-radius: 16px; border: 1.5px solid rgba(255,255,255,.85); background: rgba(10,53,65,.55); color: #fff; font: 800 13px system-ui, sans-serif; padding: 0 10px; } #vid button.on { background: rgba(210,40,40,.8); } #vid [hidden], #objs[hidden], #salida[hidden] { display: none; }
+  #objs { position: absolute; left: calc(max(14px, env(safe-area-inset-left)) + 58px); top: calc(152px + env(safe-area-inset-top)); z-index: 4; display: grid; grid-template-columns: auto auto; gap: 5px; padding: 8px; border-radius: 12px; background: rgba(8,24,36,.86); pointer-events: auto; } #objs b { grid-column: 1 / -1; font: 900 11px Arial, sans-serif; letter-spacing: .1em; } #objs button { touch-action: none; padding: 8px 10px; border-radius: 9px; border: 1.5px solid rgba(255,255,255,.4); background: rgba(255,255,255,.08); color: #fff; font: 800 11px Arial, sans-serif; text-align: left; } #objs button.on { border-color: var(--lima); background: rgba(198,244,50,.25); }
+  #salida { display: flex; gap: 8px; align-items: center; font-family: var(--stamp); font-size: 14px; } #salida button { font: 700 15px system-ui, sans-serif; color: #fff; padding: 7px 14px; border-radius: 9px; border: 2px solid rgba(255,255,255,.45); background: rgba(13,22,32,.6); } #salida button.sel { border-color: var(--lima); background: rgba(80,120,20,.75); }
+  #hud.walk.sube #bExit { display: block; } 
+  #hud.walk.sube:not(.drive) #bExit { width: 86px; height: 86px; font-size: 12px; margin: 0 8px 12px 0; padding: 4px; background: rgba(255,157,46,.8); } #hud.pasaj #bJump { display: none; }
+  #bExit { right: calc(max(46px, env(safe-area-inset-right)) + 90px); bottom: calc(187px + env(safe-area-inset-bottom)); }
+  #hud.drive #bJump { border-color: #ff5a4e; font-size: 13px; } #hud.drive #bJump.on { background: rgba(255,90,78,.6); }
+  #hud.drive #stR .knob { width: 62px; height: 62px; left: calc(50% - 31px); top: calc(50% - 31px); font-size: 14px; } #stR.gas .knob { background: rgba(163,216,60,.65); border-color: var(--lima); }
+  #tricks { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: calc(170px + env(safe-area-inset-bottom)); display: none; grid-template-columns: repeat(2, 92px); gap: 8px; pointer-events: auto; }
+  #tricks button { height: 40px; border-radius: 20px; border: 1.5px solid #58dfff; background: rgba(23,106,186,.35); color: #fff; font: 800 11px Arial, sans-serif; touch-action: none; }
+  .cards.locked { opacity: .45; pointer-events: none; filter: grayscale(.5); }
+  #stR.surf text { fill: #ffe26b; font-weight: 900; }
+  /* a pie por la playa: el círculo de andar en vez de la barra */
+  #stL .wkS { display: none; } #hud.walk #stL > svg:not(.wkS), #hud.sup #stL > svg:not(.wkS) { display: none; } #hud.walk #stL .wkS, #hud.sup #stL .wkS { display: block; } #hud.sup #stR { display: none; } .wkS #wkKnob { fill: rgba(216,239,155,.25); stroke: var(--lima); stroke-width: 2; }
+  #hud.walk .meter { display: none; } #hud.walk #bJump { font-size: 11px; border-color: #fff; } #hud.walk #bJump.take { width: 96px; height: 96px; border-color: var(--sun); background: rgba(255,157,46,.75); font-size: 13px; }
+  #hud.auto #stL, #hud.auto #stR, #hud.auto #bJump { opacity: .25; }
+  #tricks button.on { background: rgba(88,223,255,.6); }
+  #hud.inAir #tricks { display: grid; } #hud.inAir #bJump { display: none; }
+  @media (orientation: landscape) and (max-height: 520px) { .bb { gap: 7px; } .bb button { width: 30px; height: 30px; font-size: 13px; } #bJump { right: calc(max(18px, env(safe-area-inset-right)) + 150px); bottom: calc(30px + env(safe-area-inset-bottom)); } #tricks { right: calc(max(18px, env(safe-area-inset-right)) + 150px); bottom: calc(62px + env(safe-area-inset-bottom)); } #hud.drive #bJump { right: calc(max(18px, env(safe-area-inset-right)) + 144px); } #bExit { right: calc(max(18px, env(safe-area-inset-right)) + 151px); bottom: calc(118px + env(safe-area-inset-bottom)); } }
+  @media (max-width: 520px) and (orientation: portrait) { .bb { gap: 4px; } .bb button { width: 30px; height: 30px; font-size: 13px; } .stick { width: 124px; height: 124px; } #stL { width: 190px; height: 108px; } #bJump { bottom: calc(205px + env(safe-area-inset-bottom)); right: 30px; } #bExit { bottom: calc(212px + env(safe-area-inset-bottom)); right: 120px; } #tricks { bottom: calc(205px + env(safe-area-inset-bottom)); } #map { width: 120px; height: 90px; } .bb { bottom: calc(160px + env(safe-area-inset-bottom)); } }
+
+  /* menú: pegatinas sobre la escena, abajo a la izquierda (estilo del wake) */
+  #menu { position: fixed; inset: 0; z-index: 5; display: flex; align-items: flex-end; justify-content: flex-start;
+    background: linear-gradient(to top, rgba(6,20,32,.78), rgba(6,20,32,0) 68%);
+    padding: 16px max(16px, env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); color: var(--paper); font-family: var(--mbody); }
+  #menu[hidden] { display: none; }
+  .panel { max-width: 560px; width: 100%; display: flex; flex-direction: column; gap: 10px; max-height: 100%; overflow-y: auto; }
+  .panel[hidden] { display: none; }
+  .panel { scrollbar-width: none; } .panel::-webkit-scrollbar { display: none; }   /* se puede desplazar, pero sin barra */
+  .logo { align-self: flex-start; background: var(--mink); color: var(--paper); padding: 8px 16px 10px; transform: rotate(-2.5deg);
+    clip-path: polygon(2% 6%, 30% 0, 62% 4%, 98% 0, 100% 40%, 97% 94%, 64% 100%, 30% 96%, 0 100%, 3% 52%); }
+  .logo .a { font-family: var(--display); font-size: clamp(48px, 13vw, 84px); line-height: .9; letter-spacing: .02em; }
+  .logo .b { font-family: var(--stamp); font-size: clamp(15px, 4vw, 21px); line-height: 1.1; margin-top: 2px; }
+  .who { display: flex; align-items: center; gap: 10px; font-size: 17px; text-shadow: 0 1px 6px rgba(0,0,0,.6); }
+  .who b { font-family: var(--display); font-weight: 400; font-size: 21px; }
+  .opt.who { flex-direction: row; align-items: center; }
+  .panel.wide { max-width: 680px; }
+  .psub { font-family: var(--stamp); font-size: 14px; opacity: .9; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
+  .opt.card { padding: 8px 10px 10px; }
+  .opt.card.sel { border-color: var(--sun); background: rgba(13,22,32,.85); }
+  .opt.card b { font-size: 24px; }
+  .opt.card em { font-size: 12px; }
+  .portrait { display: block; width: 100%; aspect-ratio: 4/5; background: rgba(247,243,234,.08) center/cover; margin-bottom: 4px; }
+  .opt.card.sel .portrait { outline: 2px solid var(--sun); }
+  .swatch { display: block; height: 34px; margin-bottom: 4px; }
+  .rec { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; font-size: 16px; align-items: center; background: rgba(13,22,32,.62); padding: 12px 14px; }
+  .rec b { font-weight: 700; } .rec small { opacity: .7; font-size: 12px; } .rec .pts { text-align: right; font-weight: 700; }
+  #bMic { position: absolute; right: max(16px, env(safe-area-inset-right)); top: 46%; transform: translateY(-50%); width: 46px; height: 46px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.85); background: rgba(0,0,0,.18); color: #fff; font-size: 20px; pointer-events: auto; cursor: pointer; }
+  #bMic.rec { background: #ff5a4e !important; border-color: #fff !important; animation: micpulse .45s ease-in-out infinite alternate; }
+  #bMic.wait { background: #ffb02e !important; border-color: #fff !important; } #bMic { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  @keyframes micpulse { from { transform: translateY(-50%) scale(1); } to { transform: translateY(-50%) scale(1.15); } }
+  #voiceLog { position: absolute; left: 50%; top: 92px; transform: translateX(-50%); font: 700 13px system-ui, sans-serif; text-shadow: 0 1px 4px rgba(0,0,0,.8); pointer-events: none; text-align: center; }
+  #voiceLog div { transition: opacity .6s; } #voiceLog div.old { opacity: 0; }
+  @media (max-height: 520px) { .portrait { aspect-ratio: 1; } #bMic { right: auto; left: max(16px, env(safe-area-inset-left)); top: 46%; } }
+  #riders .av { width: 54px; height: 54px; }
+  .gearsum { border-color: rgba(255,197,107,.75); }
+  .gearsum .chg { margin-left: auto; font-family: var(--stamp); font-size: 13px; color: #ffc56b; white-space: nowrap; padding-left: 8px; }
+  .rgrupo { grid-column: 1 / -1; font-family: var(--stamp); font-size: 15px; color: var(--paper); text-shadow: 0 1px 4px #000; margin-top: 4px; }
+  .cards.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .opt .sw { display: block; height: 14px; border-radius: 7px; margin-bottom: 4px; border: 1px solid rgba(255,255,255,.4); }
+  .nickrow { display: flex; align-items: center; gap: 10px; font-family: var(--stamp); font-size: 14px; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
+  .nickrow input { font: 700 16px var(--mbody); padding: 6px 10px; border-radius: 6px; border: 2px solid rgba(255,255,255,.85); width: 190px; color: #fff; background: rgba(13,22,32,.55); }
+  .nickrow input::placeholder { color: rgba(255,255,255,.75); }
+  .mpmenu { font-family: var(--stamp); font-size: 13px; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
+  .who .av { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--paper); background: #0e3550 center/cover; flex: none; }
+  .h2 { font-family: var(--stamp); font-size: 13px; text-transform: uppercase; letter-spacing: .06em; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
+  .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .cards.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .opt { text-align: left; font-family: var(--mbody); color: var(--paper); background: rgba(13,22,32,.66); border: 3px solid transparent; padding: 6px 9px 8px; cursor: pointer;
+    display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .opt.sel { border-color: var(--sun); background: rgba(13,22,32,.88); }
+  .opt b { font-family: var(--display); font-weight: 400; font-size: 21px; line-height: 1; }
+  .opt em { font-family: var(--stamp); font-style: normal; font-size: 11px; opacity: .85; }
+  .wingPrev { display: block; width: 100%; height: auto; margin-bottom: 4px; background: rgba(247,243,234,.08); }
+  .windrow { display: flex; align-items: center; gap: 10px; font-family: var(--stamp); font-size: 14px; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
+  .windrow input { flex: 1; max-width: 220px; accent-color: #ffc56b; }
+  .loadline { font-family: var(--stamp); font-size: 14px; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
+  .loadbar { width: 220px; height: 6px; background: rgba(255,255,255,.25); margin-top: 4px; }
+  .loadbar i { display: block; height: 100%; width: 0%; background: var(--sun); transition: width .2s; }
+  .mainmenu { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+  .btn { font-family: var(--display); font-size: 26px; letter-spacing: .03em; background: var(--coral); color: #fff; border: 0; padding: 9px 26px; cursor: pointer;
+    box-shadow: 4px 4px 0 var(--mink); transform: rotate(-1deg); }
+  .btn:disabled { filter: grayscale(.7); opacity: .65; cursor: default; }
+  .mbtn { font-family: var(--display); font-size: 20px; letter-spacing: .03em; background: rgba(13,22,32,.62); color: var(--paper); border: 0; padding: 6px 16px; cursor: pointer; box-shadow: 3px 3px 0 rgba(13,22,32,.5); }
+  .ptitle { font-family: var(--display); font-size: clamp(30px, 7vw, 42px); line-height: 1; text-shadow: 0 3px 0 var(--mink); }
+  .ctl { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 14px; font-size: 16px; align-items: center; background: rgba(13,22,32,.66); padding: 12px 14px; }
+  .ctl .h { font-family: var(--stamp); font-size: 12px; text-transform: uppercase; opacity: .8; }
+  .ctl b { white-space: nowrap; }
+  .ctl kbd { font-family: var(--stamp); font-size: 13px; background: var(--paper); color: var(--mink); padding: 1px 6px; }
+  @media (max-width: 520px) { .ctl { grid-template-columns: auto minmax(0, 1fr); } .ctl > :nth-child(3n) { display: none; } .cards.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  /* «A navegar» siempre a la vista, aunque el menú no quepa */
+  #pMain .mainmenu { position: sticky; bottom: 0; z-index: 2; padding: 8px 0 4px; background: linear-gradient(to top, rgba(6,20,32,.92) 60%, rgba(6,20,32,0)); }
+  @media (max-height: 520px) { .logo .a { font-size: 46px; } .panel { gap: 6px; } .opt b { font-size: 18px; } .opt em { display: none; } .btn { font-size: 21px; padding: 7px 20px; } .mbtn { font-size: 17px; } }
+  #err { position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 9; background: #600; color: #fff; font: 12px monospace; padding: 6px 8px; border-radius: 6px; white-space: pre-wrap; display: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" hidden>
+  <div class="tl">
+    <b id="place">NÁUTICO · CANET</b>
+    <small id="modeLbl">KITESURF</small>
+    <div id="spd">0<em>NUDOS</em></div>
+    <small id="windLbl">VIENTO GARBÍ 16 KN</small>
+    <span id="sail">TRAVÉS</span>
+    <div class="meter"><span>POTENCIA</span><i><em id="powM"></em></i></div>
+  </div>
+  <div class="tr"><div class="mapw"><canvas id="map" width="300" height="224" role="button" aria-label="Abrir el mapa en grande"></canvas></div><div><b id="score">0</b><small>PUNTOS</small></div></div>
+  <div id="trick"></div>
+  <div id="avViento"></div>
+  <div id="msg"></div>
+  <div class="stick" id="stL"></div>
+  <button id="bJump" data-t="jump">SALTO</button>
+  <button id="bExit" data-t="exit">BAJAR</button>
+  <div id="vid"><i>❤</i><span><em id="vidB"></em></span><button id="bObj" hidden aria-label="Objetos">🎒</button><button id="bSir" hidden aria-label="Sirena">🚨</button></div><div id="objs" hidden></div>
+  <button id="bDoc">DAR LA DOCUMENTACIÓN</button>
+  <button id="bLad" hidden></button>
+  <div id="tricks">
+    <button data-t="back">BACKROLL</button><button data-t="front">FRONTROLL</button>
+    <button data-t="spinL">⟲ SPIN</button><button data-t="spinR">SPIN ⟳</button>
+    <button data-t="grab">GRAB</button><button data-t="loop">KITELOOP</button>
+  </div>
+  <div class="stick" id="stR"></div>
+  <div class="bb"><button id="bPause" aria-label="Pausa">❚❚</button><button id="bCam" aria-label="Cambiar cámara">👁</button><button id="bSnd" aria-label="Sonido">🔊</button><button id="bMus" aria-label="Música">🎵</button><button id="bSea" aria-label="Mar adentro">🌊</button><button id="bWaves" aria-label="A las olas">🏄</button><button id="bBeach" aria-label="A la playa">🏖️</button><button id="bJeep" aria-label="Al jeep">🚙</button><button id="bCrew" aria-label="Ir con los demás">👥</button><button id="bMenu" aria-label="Menú">☰</button></div>
+</div>
+
+<div id="guia" hidden><div class="gcaja">
+  <b class="gt">Pantalla completa</b>
+  <div id="guiaIos"><p>El iPhone no deja que una página web ocupe toda la pantalla, pero sí si la guardas como aplicación. Solo hay que hacerlo una vez:</p>
+    <ol><li>Abre esta página en <b>Safari</b>. Si te ha llegado por WhatsApp o Instagram, elige «Abrir en Safari».</li>
+    <li>Toca <b>Compartir</b> <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 9H5v12h14V9h-3M12 15V2M8 6l4-4 4 4"/></svg>. Si no lo ves, está dentro del botón de los tres puntos <b>···</b></li>
+    <li>Baja en la lista y toca <b>Añadir a pantalla de inicio</b> <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg></li>
+    <li>Pulsa <b>Añadir</b> y entra siempre por el icono de THE BEACH.</li></ol></div>
+  <div id="guiaAnd"><p>Para que se abra siempre a pantalla completa, guárdalo como aplicación:</p>
+    <ol><li>Toca el menú del navegador: los tres puntos <b>⋮</b> o las tres rayas <b>☰</b>.</li><li>Elige <b>Instalar aplicación</b> o <b>Añadir página a › Pantalla de inicio</b>.</li><li>Entra siempre por el icono de THE BEACH.</li></ol></div>
+  <label class="gn"><input type="checkbox" id="guiaNo"> No volver a enseñarlo</label><button class="btn" id="guiaOk">Entendido</button>
+</div></div>
+<div id="menu">
+  <div class="panel" id="pMain">
+    <div class="logo"><div class="a">THE BEACH</div><div class="b">Mundo libre · Puerto City y Canet City</div></div>
+    <div class="who"><span class="av" id="avatar" style="background-image:url(rider-kai.jpg?v=3)"></span><span>Navegas con <b id="riderName">Kai</b><br><small id="riderSub">Tabla negra · cometa Levante</small></span></div>
+    <div id="salida" hidden><span>Sales desde</span><button type="button"></button><button type="button"></button></div>
+    <label class="nickrow" for="nick"><span>Tu nombre</span><input id="nick" maxlength="16" placeholder="Escribe tu nombre" autocomplete="off" enterkeyhint="done"></label>
+    <div class="mpmenu" id="roomLine" hidden></div>
+    <div class="mpmenu" id="mpMenu">🌊 Sala online: conectando…</div>
+    <div class="cards" id="modes" hidden></div>
+    <div class="mpmenu" id="windNow"></div>
+    <div class="loadline" id="loadLine">Cargando los personajes… <span id="loadPct">0 %</span><div class="loadbar"><i id="loadBar"></i></div></div>
+    <nav class="mainmenu">
+      <button class="btn" id="go" disabled>A la playa</button>
+      <button class="mbtn" id="otra" hidden>Empezar de nuevo</button>
+      <button class="mbtn" id="toGear">Personaje</button>
+      <button class="mbtn" id="camBtn">Cámara: detrás</button>
+      <button class="mbtn" id="toStats">Récords</button>
+      <button class="mbtn" id="toControls">Controles</button>
+      <button class="mbtn" id="fsBtn">Pantalla completa</button>
+      <button class="mbtn" id="instBtn" hidden>Instalar en el móvil</button>
+      <button class="mbtn" id="musBtn">Música: sí</button>
+    </nav>
+    <div class="mpmenu" style="display:flex;gap:10px;align-items:center;justify-content:center"><span id="musNow"></span><button class="mbtn" id="musNext" aria-label="Siguiente canción" style="padding:2px 12px">⏭</button><input type="range" id="musVol" min="0" max="100" step="5" aria-label="Volumen de la música" style="width:120px;accent-color:var(--lima)"></div>
+    <div class="mpmenu" style="opacity:.75;font-size:10px">Mapa real: PNOA cedido por © Instituto Geográfico Nacional · © Dirección General del Catastro · © colaboradores de OpenStreetMap<br>Música: Kevin MacLeod (<a href="https://incompetech.com" target="_blank" rel="noopener" style="color:inherit">incompetech.com</a>) · <a href="https://creativecommons.org/licenses/by/4.0/deed.es" target="_blank" rel="noopener" style="color:inherit">CC BY 4.0</a>, volumen ajustado</div>
+  </div>
+  <div class="panel wide" id="pGear" hidden>
+    <div class="ptitle">Elige rider</div>
+    <div class="psub">Los de la sala te ven así. Las tablas, cometas y alas se cogen en la arena</div>
+    <div class="cards four" id="riders">
+      <div class="rgrupo">Con neopreno</div>
+      <button class="opt card sel" data-r="kai"><span class="portrait" style="background-image:url(rider-kai.jpg?v=3)"></span><b>Kai</b><em>Neopreno corto · barba y pelo corto</em></button>
+      <button class="opt card" data-r="leo"><span class="portrait" style="background-image:url(rider-leo.jpg?v=3)"></span><b>Leo</b><em>Neopreno manga larga · casco azul y arnés</em></button>
+      <button class="opt card" data-r="nico"><span class="portrait" style="background-image:url(rider-nico.jpg?v=3)"></span><b>Nico</b><em>Neopreno rojo · pelo rapado</em></button>
+      <div class="rgrupo">Bañistas</div>
+      <button class="opt card" data-r="sergi"><span class="portrait" style="background-image:url(rider-sergi.jpg?v=3)"></span><b>Sergi</b><em>Bañista · bermudas rojas</em></button>
+      <button class="opt card" data-r="hugo"><span class="portrait" style="background-image:url(rider-hugo.jpg?v=3)"></span><b>Hugo</b><em>Bañista · bermudas azules</em></button>
+      <button class="opt card" data-r="marc"><span class="portrait" style="background-image:url(rider-marc.jpg?v=3)"></span><b>Marc</b><em>Bañista · bermudas naranjas</em></button>
+      <button class="opt card" data-r="iker"><span class="portrait" style="background-image:url(rider-iker.jpg?v=3)"></span><b>Iker</b><em>Bañista · bermudas turquesa</em></button>
+      <button class="opt card" data-r="mateo"><span class="portrait" style="background-image:url(rider-mateo.jpg?v=3)"></span><b>Mateo</b><em>Bañista · bermudas marino</em></button>
+      <button class="opt card" data-r="samu"><span class="portrait" style="background-image:url(rider-samu.jpg?v=3)"></span><b>Samu</b><em>Bañista · bermudas amarillas</em></button>
+      <button class="opt card" data-r="ruben"><span class="portrait" style="background-image:url(rider-ruben.jpg?v=3)"></span><b>Rubén</b><em>Bañista · bermudas moradas</em></button>
+      <button class="opt card" data-r="toni"><span class="portrait" style="background-image:url(rider-toni.jpg?v=3)"></span><b>Toni</b><em>Bañista · bermudas negras</em></button>
+      <div class="rgrupo">Socorristas de Canet</div>
+      <button class="opt card" data-r="pau"><span class="portrait" style="background-image:url(rider-pau.jpg?v=3)"></span><b>Pau</b><em>De rosa</em></button>
+      <button class="opt card" data-r="nando"><span class="portrait" style="background-image:url(rider-nando.jpg?v=3)"></span><b>Nando</b><em>De amarillo · el de la moto</em></button>
+      <div class="rgrupo">Socorristas del Puerto</div>
+      <button class="opt card" data-r="alex"><span class="portrait" style="background-image:url(rider-alex.jpg?v=3)"></span><b>Álex</b><em>De lima</em></button>
+      <button class="opt card" data-r="rafa"><span class="portrait" style="background-image:url(rider-rafa.jpg?v=3)"></span><b>Rafa</b><em>De rojo</em></button>
+      <button class="opt card" data-r="lucas"><span class="portrait" style="background-image:url(rider-lucas.jpg?v=3)"></span><b>Lucas</b><em>De azul · el de la ambulancia</em></button>
+      <div class="rgrupo">Policía de Canet City</div>
+      <button class="opt card" data-r="bruno"><span class="portrait" style="background-image:url(rider-bruno.jpg?v=3)"></span><b>Bruno</b><em>De largo · chaleco azul</em></button>
+      <button class="opt card" data-r="dani"><span class="portrait" style="background-image:url(rider-dani.jpg?v=3)"></span><b>Dani</b><em>De largo · chaleco azul</em></button>
+      <div class="rgrupo">Policía de Puerto City</div>
+      <button class="opt card" data-r="ivan"><span class="portrait" style="background-image:url(rider-ivan.jpg?v=3)"></span><b>Iván</b><em>De largo · chaleco amarillo</em></button>
+      <button class="opt card" data-r="oscar"><span class="portrait" style="background-image:url(rider-oscar.jpg?v=3)"></span><b>Óscar</b><em>De largo · chaleco amarillo</em></button>
+    </div>
+    <div hidden><div id="kboards"></div><div id="fboards"></div><div id="wings"></div></div>
+    <button class="btn" id="gearOk" style="position:sticky;bottom:0;z-index:2">Listo</button>
+  </div>
+  <div class="panel wide" id="pStats" hidden>
+    <div class="ptitle">Récords</div><div class="rec" id="recMine"></div>
+    <div class="ptitle" style="font-size:28px;margin-top:6px">Ranking The Beach</div><div class="rec" id="recAll"></div>
+    <button class="btn" id="statsOk">Volver</button>
+  </div>
+  <div class="panel wide" id="pControls" hidden>
+    <div class="ptitle">Controles</div>
+    <div class="ctl">
+      <span class="h">Qué</span><span class="h">Móvil</span><span class="h">Teclado</span>
+      <b>Coger el material</b><span>Empiezas a pie en la playa, junto al espigón. Acércate a una tabla de kite, a un equipo de wing foil, a una tabla de pádel surf o al jeep y toca el botón naranja: el rider lo coge y entra al agua. Para cambiar, vuelve a la arena (🏖️ te lleva a la base) y coge otra cosa</span><span><kbd>Intro</kbd></span>
+      <b>Surf</b><span>Hay tablas en dos puestos de la arena, junto al Pantalán. Rema tumbado hacia la playa y delante de la ola: al cogerla te pones de pie. Luego señalas con el círculo izquierdo hacia dónde quieres llevar la tabla sobre la pared: bajando coges velocidad y subiendo la gastas. <b>Tubo:</b> cerca de la rotura, señala hacia ella para frenar y deja que te tape; sal hacia la pared limpia. <b>Saltar:</b> sube rápido hasta la cresta; cuanto más abajo empieces a subir, más alto. <b>En el aire,</b> botón TRUCO: 1 toque switch, 2 un 360, 3 backflip agarrando la tabla, 4 backflip 360; mantenlo pulsado para el indy. <b>Doble 180:</b> TRUCO mientras surfeas. <b>Floater:</b> subiendo cerca de la cresta, lejos del tubo, círculo abajo; abajo otra vez y bajas. <b>Re-entry:</b> junto al tubo, sube y en la cresta abajo y atrás. <b>Snap:</b> igual, solo abajo. <b>Cutback:</b> círculo abajo y atrás; si llegas a la espuma, rebotas. Encadenar trucos multiplica los puntos hasta x3</span><span><kbd>WASD</kbd> <kbd>T</kbd></span>
+      <b>Pádel surf</b><span>Círculo izquierdo arriba para remar, a los lados para girar, abajo para remar hacia atrás; SPRINT para remar fuerte. Con olas, rema hacia la playa delante de la ola y te lleva</span><span><kbd>WASD</kbd> <kbd>Espacio</kbd></span>
+      <b>Ceñir</b><span>Círculo derecho abajo: ceñir más (hacia el viento). Arriba: ceñir menos (a favor del viento). Suelto: al través</span><span><kbd>↓</kbd> <kbd>↑</kbd></span>
+      <b>Cometa</b><span>Como una de verdad: inclina la barra a un lado y la cometa gira hacia ese lado; suéltala y sigue recta hasta el borde del cielo, donde se queda. En el centro corre y tira más (haz ochos). Pásala al otro lado y tu personaje hace la trasluchada y sale hacia allí. Con el wing, mantén la barra hacia el otro lado para trasluchar</span><span><kbd>←</kbd> <kbd>→</kbd></span>
+      <b>Potencia</b><span>Barra hacia abajo (tirar) o hacia arriba (soltar). Un tirón rápido hacia abajo da un empujón de velocidad, como bombear. También puedes coger la barra por el extremo rojo o el azul y tirar de él hacia abajo: gira hacia ese lado</span><span><kbd>R</kbd> <kbd>F</kbd></span>
+      <b>Salto / pump</b><span>Botón SALTO: mantén para cargar y suelta; cuanto más rápido vas, más alto. En wing, despacio el botón es PUMP (bombeas para coger velocidad) y al volar o planear rápido pasa a SALTO</span><span><kbd>Espacio</kbd></span>
+      <b>Trucos</b><span>En el aire salen los botones: backroll, frontroll, spin, grab y kiteloop. Mantén pulsado para girar; suelta y acaba la vuelta</span><span><kbd>W</kbd> <kbd>S</kbd> <kbd>Q</kbd> <kbd>E</kbd> <kbd>G</kbd> <kbd>L</kbd></span>
+      <b>Virar y trasluchar</b><span>Gira cruzando el viento de cara (virada, necesitas velocidad) o de popa (trasluchada): el rider cambia de lado</span><span></span>
+      <b>Aterrizar</b><span>Suelta los giros a tiempo: si caes torcido, al agua</span><span></span>
+      <b>Sala online</b><span>El viento y las olas no los elige nadie: salen al azar, cambian solos y son los mismos para todos. Escribe tu nombre en el menú y sal a navegar: todos los que juegan a la vez están en la misma sala y os veis con vuestro personaje, tabla y cometa o ala. El botón 👥 te lleva junto a los demás; en el mapa salen como puntos naranjas</span><span><kbd>J</kbd></span>
+      <b>Notas de voz</b><span>Mantén pulsado 🎤, habla y suelta; o tócalo una vez para empezar y otra para enviar (12 s como mucho). Las oyen todos los de la sala, una detrás de otra, y mientras suenan la música baja sola</span><span></span>
+      <b>Récords</b><span>Tus puntos se guardan solos en este móvil; en Récords ves tu mejor sesión y el ranking de todos</span><span></span>
+      <b>Las olas</b><span>Hay olas en el Pantalán (nacen en las rocas y corren hacia el norte) y en el náutico. Entra una cada trece segundos, corren en paralelo a la playa y se pueden surfear casi un minuto. Con cometa, wing o moto de agua, si vas rápido contra la ola la saltas. En el mapa grande se ven venir. Botón 🏄 (o la O): te lleva a las que tengas más cerca, justo delante de la que viene</span><span></span>
+      <b>Salir a la arena</b><span>Navega hacia la playa (o toca 🏖️ y vas solo): el rider se baja, sube andando, posa la cometa o el ala y deja la tabla. Luego andas tú con el círculo izquierdo, miras con el derecho y corres con CORRER. Para volver, acércate a tu material (cuadrado naranja en el mapa) y toca COGER MATERIAL</span><span><kbd>B</kbd> <kbd>WASD</kbd></span>
+      <b>El jeep</b><span>Está en la arena, junto al espigón (rectángulo naranja del mapa). 🚙 te lleva. Acércate y toca SUBIR AL JEEP. El círculo izquierdo gira. El derecho acelera al pulsarlo y, arrastrando, mueve la vista. FRENAR frena (con el volante girado se cruza el culo). El cupé derrapa: a gas, gira el círculo a fondo y el culo se va; cuanto más giras, más cruzado va. Lleva el dedo al otro lado para encadenar la siguiente curva, toca FRENAR con el volante girado para cruzarlo de golpe y suelta el gas para salir recto. FRENAR, si lo mantienes pisado ya parado, va marcha atrás. El botón naranja es para SUBIR y BAJAR. En las motos, el caballito: acelera y, sin soltar, tira del dedo hacia abajo (en el teclado, W y S a la vez). Y el invertido: con FRENAR pisado, el círculo izquierdo hacia delante (espacio y W). La berlina es de tracción trasera: a gas y con el volante a tope, derrapa. Si tu material está cerca, viaja en la baca y se descarga donde aparques en la arena. BAJAR para seguir a pie. El quad, la moto de agua y las patrullas se conducen igual</span><span><kbd>V</kbd> <kbd>WASD</kbd> <kbd>Espacio</kbd> <kbd>Intro</kbd></span>
+      <b>Los vehículos, entre dos</b><span>Todos son de todos: jeep, quads, motos de agua, barca de wake, barca de pesca, velero y las patrullas robadas. Si alguien conduce, acércate cuando vaya despacio y toca SUBIR CON… (en quads y motos, MONTAR CON…). Si el que conduce se baja, lo llevas tú; y lo que uno deja, otro lo coge donde esté. Mientras vas andando a subirte, el botón pone CANCELAR</span><span></span>
+      <b>El mapa</b><span>Tócalo y se abre en grande: arrástralo, acércalo con dos dedos o con + y −, y pincha donde quieras ir. En la arena apareces andando con tu material; en el agua, navegando; y en el jeep o el quad, viajas con él</span><span><kbd>G</kbd></span>
+      <b>La moto de agua</b><span>La de Canet, en su remolque junto a la torre del medio. COGER LA MOTO: la empujas al agua, la camilla gira hacia atrás, subes y se lleva como el jeep. Para bajarte, BAJAR: en la arena bajas a pie y, donde cubre, te quedas nadando y la moto flota donde la dejas. Otro jugador puede acercarse andando y SUBIR A LA CAMILLA, tumbado detrás. En ese puesto hay también kite, wing y pádel surf</span><span></span>
+      <b>La barca de wake</b><span>Amarra en el náutico (en el mapa grande, 🛥️ Barca de wake) y sale sola con dos a bordo: uno conduce y el otro hace wake. SUBIR A LA BARCA DE WAKE desde el pantalán o, en el mar, acercándote nadando, navegando, con la moto de agua o desde otro barco: vas sentado, la llevas tú o haces wake detrás. Conduciendo, el círculo izquierdo es el timón y el derecho el gas. Haciendo wake, mantén y suelta el derecho para saltar la estela; el botón TRUCOS los explica todos. AL AGUA, saltas y nadas</span><span><kbd>T</kbd></span>
+      <b>El velero</b><span>Un ketch de dos palos que va y viene solo: amarra en el náutico, al otro lado del pantalán de la barca de wake, sale, sube hasta Canet y baja por la playa del Puerto. SUBIR AL VELERO desde el pantalán, o en el mar acercándote navegando o con la moto de agua. Suben hasta cuatro: el primero lo lleva y los demás van sentados en cubierta. Círculo izquierdo, el timón; derecho, el motor. IZAR VELAS y anda con el viento: de cara no avanza, de través es cuando más corre</span><span><kbd>T</kbd> <kbd>Espacio</kbd></span>
+      <b>Las motos del náutico</b><span>Siete motos de agua en sus plataformas flotantes, en el dique y junto a la barca de wake (en el mapa, 🚤 Motos de agua Náutico). Súbete y mantén ATRÁS: baja sola al agua. Para guardarla, entra de proa en una plataforma vacía dándole gas. Si dejas una por ahí, van dos en otra moto a por ella y la devuelven a su sitio</span><span></span>
+      <b>El rescate</b><span>Al coger la moto de agua sale un círculo rojo en el mapa: alguien se ahoga cerca de la orilla, cada vez en un sitio. Acércate despacio y se sube a la camilla; si llevas a otro detrás, lo sube él. Llévalo a la arena y son 1000 puntos. Si los socorristas salen corriendo, puedes quitarles la moto: uno se tumba detrás de ti y el otro entra nadando. Con un amigo, el de atrás va siempre tumbado en la camilla</span><span></span>
+      <b>El buceo</b><span>En el náutico, el centro de buceo carga dos neumáticas y salen juntas, cada vez a un sitio distinto. En el mapa, 🤿 Buceo te sube directamente. También puedes subir desde el pantalán, por el camino o donde fondean. A bordo: PONERSE EL EQUIPO y, ya fondeados, AL AGUA. Con el izquierdo nadas hacia donde miras, con el derecho miras, ▲ y ▼ suben y bajan. La botella dura 3 minutos: cuando se ponga roja, sube</span><span><kbd>T</kbd> <kbd>WASD</kbd> <kbd>Espacio</kbd> <kbd>C</kbd></span>
+      <b>Los kayaks</b><span>Nada hasta uno y pulsa COGER EL KAYAK. Círculo izquierdo para remar y girar, DEPRISA para ir más rápido. Su dueño se lleva la moto de agua que hayas dejado cuando te alejas</span><span></span>
+      <b>Socorristas de Canet</b><span>Junto a la pasarela del Racó de Mar (cuadro rojo del mapa): casetas de franjas, toldo y gente sentada. Van llegando bañistas cojeando, con muletas o con una picadura, y los curan. Más abajo, junto al agua, está el punto accesible para gente con discapacidad (cuadro azul). Delante de la caseta tienes aparcado su quad blanco, de dos plazas: acércate y SUBIR AL QUAD</span><span></span>
+      <b>Socorristas del Puerto</b><span>La caseta blanca de arriba de la playa, con la torre de madera enfrente (cuadro rojo del mapa). Uno avisa de las corrientes y otro va y viene de la torre con la boya. Al lado hay dos quads rojos: acércate y SUBIR AL QUAD</span><span></span>
+      <b>Los rescates de los socorristas</b><span>De vez en cuando alguien pide socorro delante de sus puestos, en el Puerto y en Canet: dos corren a la moto de agua, lo sacan en la camilla flotante, otro baja la camilla naranja y entre dos lo suben al paseo y lo meten en la ambulancia, que se lo lleva. La policía de esa playa acude con las luces y la sirena. En cuanto los socorristas llegan a la orilla y dejan la moto en el agua, puedes cogerla tú</span><span></span>
+      <b>Música</b><span>Cambia sola cada poco más de un minuto, sin repetir las últimas, y según lo que cojas: kite, wing, surf, pádel, coche, moto de agua o patrulla robada. 🎵 la quita y la pone; en el menú tienes el volumen y ⏭ para pasar de canción</span><span></span>
+      <b>El control de policía</b><span>En una rotonda de Canet y en otra del Puerto hay dos coches y cuatro agentes. Si llegas conduciendo te dan el alto: para, pulsa DAR LA DOCUMENTACIÓN (o la K), la miran y sigues. Si aceleras y te vas, te persiguen con los coches y la sirena; si te paras o te bajas, corren a por ti. Piérdelos de vista y se vuelven. Si te vas y pasas otra vez, te vuelven a parar, y también paran a los demás coches. Si les robas uno de los suyos, van a por ti los cuatro en el que les queda</span><span></span>
+      <b>Policía o socorrista</b><span>En Personaje puedes elegir policía o socorrista y, en el menú, de dónde sales: el policía al volante (en Canet el buggy, en el Puerto el quad), y el socorrista desde la torre o la posta. El policía detiene a quien tenga delante (y a los de la sala, también si van en coche y paran); el socorrista cura a quien esté en el suelo</span><span></span>
+      <b>Pegar y romper cosas</b><span>A pie, toca muchas veces seguidas el botón grande (o el círculo de MIRAR): son puñetazos, uno con cada mano. Con un objeto, pegas con él. Mantenido pulsado, corres. Se puede pegar a todos: a pie, en coche, en moto, en patinete, en el agua, a los socorristas y a la policía. Unos salen corriendo tapándose y otros se enfadan y te la devuelven; a quien le quitas el coche, también. Si pegas a un agente, van a por ti. Banderas, sombrillas, farolas y demás mobiliario no te frenan: se caen a tu paso, y los que pasean lo vuelven a colocar</span><span><kbd>Intro</kbd></span>
+      <b>Objetos y vida</b><span>Por la playa hay palas, raquetas, palos, chanclas… y en el Náutico, trozos de cadena. Acércate y pulsa COGER: se guardan en 🎒 y con ellos pegas a quien tengas delante. La barra del corazón es tu vida: baja con los golpes que te dan, no al atropellar. Los socorristas van a curar a los que caen, y si cae uno de ellos salen más a por él; también te curan a ti si te queda poca; si llega a cero, despiertas en el puesto de socorro más cercano</span><span><kbd>X</kbd> cambiar</span>
+      <b>La policía</b><span>En Canet patrulla un buggy y en el Puerto dos quads. Ponte cerca y frenan: ROBAR y te lo llevas. Te persiguen corriendo; si te paras y te alcanzan, te detienen. Si lo dejas, lo recogen y siguen patrullando</span><span></span>
+      <b>Escaleras del Pantalán</b><span>Hay tres, en amarillo en el mapa. Acércate con el kite, el wing, la tabla o la moto y toca SUBIR AL PANTALÁN. Arriba andas hasta el borde, te asomas y saltas al agua; vuelves nadando solo</span><span><kbd>T</kbd></span>
+      <b>Mar adentro</b><span>Botón de la ola: te lleva en medio del mar, lo más lejos de la costa</span><span><kbd>M</kbd></span>
+      <b>Cámara, pausa</b><span>Botones de abajo. La cámara VIENTO (la primera) va con el viento a la espalda: cometa a la izquierda = navegas hacia la izquierda</span><span><kbd>C</kbd> <kbd>P</kbd></span>
+    </div>
+    <nav class="mainmenu"><button class="btn" id="controlsOk">Volver</button></nav>
+  </div>
+</div>
+<div id="err"></div>
+
+<script>
+  window.addEventListener('error', e => { const el = document.getElementById('err'); el.style.display = 'block'; el.textContent += (e.message || e) + (e.filename ? ' @' + e.filename.split('/').pop() + ':' + e.lineno : '') + '\n'; });
+</script>
+<script src="vendor.js"></script>
+<script>const V_ = Date.now(); for (const s of ['mapa.js', 'siles.js', 'escenario.js', 'urbe.js', 'rutas.js', 'calles.js', 'tierra.js', 'nautico.js', 'humano.js', 'pelo.js', 'andar.js', 'jeep.js', 'moto.js', 'surf.js', 'olas.js', 'base.js', 'rescate.js', 'voces.js', 'motores.js', 'torre.js', 'puesto.js', 'socorro.js', 'ambulancia.js', 'salvamento.js', 'pantalan.js', 'policia.js', 'quad.js', 'apoyo.js', 'coches.js', 'cupe.js', 'control.js', 'trafico.js', 'plataformas.js', 'acuaticas.js', 'bar.js', 'barcos.js', 'papel.js', 'pelea.js', 'juego.js', 'viaje.js', 'wake.js', 'kayak.js', 'velero.js', 'fiesta.js', 'pesca.js', 'fondo.js', 'buceo.js', 'gente.js', 'compartir.js', 'recoge.js', 'musica.js']) document.write('<script src="' + s + '?v=' + V_ + '"><\/script>');</script>
+<script src="maquetas/graficos.js?v=1798135200694"></script>
+<script src="maquetas/coches.js?v=1798135200694"></script>
+<script src="maquetas/vehiculos.js?v=1798135200694"></script>
+<script src="maquetas/agua.js?v=1798135200694"></script>
+<script src="maquetas/personas.js?v=1798135200694"></script>
+<script src="maquetas/plantas.js?v=1798135200694"></script>
+<script src="maquetas/encendido.js?v=1798135200694"></script>
+<script src="maquetas/prueba.js?v=1798135200694"></script>
+</body>
+</html>
