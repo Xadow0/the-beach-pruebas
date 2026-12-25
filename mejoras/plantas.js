@@ -1,5 +1,5 @@
 'use strict';
-// MAQUETA: LOS ÁRBOLES. No forma parte del juego (la carga herramientas/servidor.mjs --maqueta, detrás de graficos.js).
+// LOS ÁRBOLES. Pieza de los gráficos nuevos: se carga detrás de graficos.js.
 // Tres especies en vez de una bola repetida: pino piñonero (copa en sombrilla), árbol de paseo y olmo alto. De cerca, con ramas y movimiento;
 // de lejos, una copa irregular con los mismos planos que antes. Y las hojas de las palmeras, más finas.
 (() => {
@@ -88,14 +88,3 @@
   MAQ.al(n => { si = n > 0; deArbol.forEach(m => m.visible = !si); lejos.forEach(m => m.visible = si); for (const [m, v] of deP) m.map = si ? palma : v; reparte(); });
   MAQ.info.arboles = { total: L.length, pinos: L.filter(q => q.e === 0).length, triangulosCerca: cercaG.map(g => g.reduce((a, q) => a + (q.index ? q.index.count : q.attributes.position.count) / 3, 0)), triangulosLejos: lejosG.map(q => (q.index ? q.index.count : q.attributes.position.count) / 3), antes: deArbol[0] && deArbol[0].geometry.index.count / 3, lista: L };
 })();
-
-// La primera vez que se encienden los gráficos nuevos se dibuja todo una vez: así la tarjeta prepara materiales y dibujos de golpe
-// y no se congela la imagen al llegar a cada sitio (sin esto, 0,7-0,9 s en la primera visita).
-{
-  let hecho = false; MAQ.al(n => {
-    if (!n || hecho || IS_MOBILE) return; hecho = true;   // en móvil no: prepararlo todo de golpe agota la memoria gráfica y tira la imagen
-    const L = [], t = performance.now();
-    scene.traverse(o => { if (!o.isMesh) return; L.push([o, o.visible, o.frustumCulled, o.count]); o.visible = true; o.frustumCulled = false; if (o.isInstancedMesh && !o.count) o.count = 1; });
-    try { renderer.render(scene, camera); } finally { for (const [o, v, f, c] of L) { o.visible = v; o.frustumCulled = f; if (o.isInstancedMesh) o.count = c; } } MAQ.info.preparar_ms = Math.round(performance.now() - t);
-  });
-}

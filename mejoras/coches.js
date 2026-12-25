@@ -1,5 +1,5 @@
 'use strict';
-// MAQUETA: LOS COCHES APARCADOS. No forma parte del juego (la carga herramientas/servidor.mjs --maqueta, detrás de graficos.js).
+// LOS COCHES APARCADOS. Pieza de los gráficos nuevos: se carga detrás de graficos.js.
 // Tres carrocerías curvas (compacto, familiar y todoterreno). Solo se dibujan así los que están cerca de la cámara; de lejos quedan los de siempre.
 // Cada coche es una sola malla: el color de la chapa, el brillo y el metal van en cada vértice.
 (() => {

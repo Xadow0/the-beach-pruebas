@@ -1,10 +1,10 @@
 'use strict';
-// MAQUETA GRÁFICA. No forma parte del juego: solo la carga herramientas/servidor.mjs --maqueta, después de todo lo demás.
-// Cambia las cosas en marcha, sin tocar los archivos del juego. Tecla F8 (o MAQ.pon(n)):
+// LOS GRÁFICOS NUEVOS. Se cargan después de todo lo demás y cambian el juego en marcha, sin tocar sus archivos.
+// MAQ.pon(n) los enciende o los apaga (con ?revisa en la dirección, también la tecla F8):
 // Las demás piezas (coches.js, plantas.js) se enganchan con MAQ.al(función).
 //   0 = como está · 1 = arena, setos, hojas y sombras de contacto, con la misma luz · 2 = lo mismo con luz de tarde
 const MAQ = (() => {
-  const uSi = { value: 0 }, est = { n: 0, ao: !IS_MOBILE }, info = {}, avisa = [];
+  const uSi = { value: 0 }, uMov = { value: 0 }, est = { n: 0, ao: !IS_MOBILE }, info = {}, avisa = [];
 
   // ---- 1. LA ARENA: grano, conchas, ondas y pisadas con su relieve, encima de la foto aérea
   const N = 1024, alt = new Float32Array(N * N), tono = new Float32Array(N * N), az = (() => { let s = 7; return () => (s = s * 16807 % 2147483647) / 2147483647; })();
@@ -24,22 +24,22 @@ const MAQ = (() => {
   const MW = (TERR.x1 - TERR.x0) / 2, MH = (TERR.z1 - TERR.z0) / 2, mk = new Uint8Array(MW * MH * 4);   // dónde hay arena, cada 2 m
   for (let j = 0; j < MH; j++) for (let i = 0; i < MW; i++) mk[(j * MW + i) * 4] = groundC(TERR.x0 + i * 2 + 1, TERR.z0 + j * 2 + 1) === G_.SAND ? 255 : 0;
   const tDonde = { value: tx(mk, MW, MH) }, caja = { value: new T.Vector4(TERR.x0, TERR.z0, TERR.x1 - TERR.x0, TERR.z1 - TERR.z0) };
-  const suelos = new Set(); world.traverse(o => { if (o.isMesh && TILES.includes(o.material.map)) suelos.add(o.material); });
+  const suelos = new Set(); world.traverse(o => { if (o.isMesh && TILES.includes(o.material.map) && !o.material.userData.muelle) suelos.add(o.material); });
   for (const m of suelos) {
     const antes = m.onBeforeCompile;
     m.onBeforeCompile = sh => {
-      antes(sh); Object.assign(sh.uniforms, { uSi, tArena, tDonde, uCaja: caja });
-      sh.fragmentShader = sh.fragmentShader.replace('varying vec3 vG;', 'varying vec3 vG; uniform float uSi; uniform sampler2D tArena, tDonde; uniform vec4 uCaja; vec2 mqN; float mqK;')
+      antes(sh); Object.assign(sh.uniforms, { uSi, uMov, tArena, tDonde, uCaja: caja });
+      sh.fragmentShader = sh.fragmentShader.replace('varying vec3 vG;', 'varying vec3 vG; uniform float uSi, uMov; uniform sampler2D tArena, tDonde; uniform vec4 uCaja; vec2 mqN; float mqK;')
         .replace('#include <roughnessmap_fragment>', `
           { float d = length(vG - cameraPosition); vec2 p = vG.xz;
             mqK = uSi * smoothstep(0.35, 0.8, texture2D(tDonde, (p - uCaja.xy) / uCaja.zw).r) * (1.0 - gWet);
-            vec4 a = texture2D(tArena, p / 2.6), b = texture2D(tArena, mat2(0.80, 0.60, -0.60, 0.80) * p / 9.7 + 0.37);
-            float c1 = 1.0 - smoothstep(9.0, 55.0, d), c2 = 1.0 - smoothstep(40.0, 220.0, d);
+            vec4 a = texture2D(tArena, p / 2.6, uMov * 1.2), b = texture2D(tArena, mat2(0.80, 0.60, -0.60, 0.80) * p / 9.7 + 0.37, uMov * 1.2);
+            float c1 = (1.0 - smoothstep(9.0, 55.0, d)) * (1.0 - 0.6 * uMov), c3 = 1.0 - 0.55 * uMov, c2 = 1.0 - smoothstep(40.0, 220.0, d);
             vec3 suave = texture2D(map, vMapUv, 3.0).rgb;   // cerca, el color de la foto sin sus manchas borrosas
             vec3 col = mix(diffuseColor.rgb, suave * vec3(0.93, 0.89, 0.83), 0.8 * c2);
-            col *= 1.0 + c1 * ((a.a - 0.5) * 1.1 + (a.b - 0.5) * 0.55) + c2 * (b.b - 0.5) * 0.45;
+            col *= 1.0 + c1 * ((a.a - 0.5) * 1.1 + (a.b - 0.5) * 0.55) + c2 * c3 * (b.b - 0.5) * 0.45;
             diffuseColor.rgb = mix(diffuseColor.rgb, col, mqK);
-            vec2 nb = b.xy * 2.0 - 1.0; mqN = (a.xy * 2.0 - 1.0) * c1 * 0.95 + vec2(0.80 * nb.x + 0.60 * nb.y, -0.60 * nb.x + 0.80 * nb.y) * c2 * 0.7; }
+            vec2 nb = b.xy * 2.0 - 1.0; mqN = (a.xy * 2.0 - 1.0) * c1 * 0.95 + vec2(0.80 * nb.x + 0.60 * nb.y, -0.60 * nb.x + 0.80 * nb.y) * c2 * c3 * 0.7; }
           #include <roughnessmap_fragment>`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
           normal = normalize(normal + (viewMatrix * vec4(mqN.x, 0.0, mqN.y, 0.0)).xyz * mqK);`);
@@ -92,6 +92,14 @@ const MAQ = (() => {
     try { renderer.setRenderTarget(rt); pinta(s, c); cuenta.calls = renderer.info.render.calls; cuenta.triangles = renderer.info.render.triangles; renderer.setRenderTarget(rAO); pinta(eA, oc); } finally { renderer.setRenderTarget(null); dentro = false; }
     pinta(eF, oc);
   };
+  // los materiales se preparan para la imagen intermedia en la que se van a dibujar: si no, se preparaban dos veces y la segunda, con parón
+  const compila = renderer.compile; let listas = false; renderer.compile = function (s, c, t) {
+    if (!est.n || !est.ao || (t || s) !== scene || renderer.getRenderTarget()) return compila.call(this, s, c, t);
+    try {
+      if (!listas) { listas = true; renderer.setRenderTarget(rAO); compila.call(this, eA, oc); renderer.setRenderTarget(null); compila.call(this, eF, oc); }
+      renderer.setRenderTarget(rt); return compila.call(this, s, c, t);
+    } finally { renderer.setRenderTarget(null); }
+  };
 
   function pon(n) {
     est.n = n; const si = n > 0, t = n > 1; uSi.value = si ? 1 : 0; bolas.forEach(b => b.visible = !si); setos.forEach(s => s.visible = si);
@@ -102,6 +110,6 @@ const MAQ = (() => {
     const M = si && !IS_MOBILE ? 4096 : IS_MOBILE ? 1024 : 2048; if (sun.shadow.mapSize.x !== M) { sun.shadow.mapSize.set(M, M); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
     for (const f of avisa) f(n);
   }
-  addEventListener('keydown', e => { if (e.code === 'F8' && !e.repeat) { pon((est.n + 1) % 3); say(['COMO ESTÁ', 'MAQUETA', 'MAQUETA CON LUZ DE TARDE'][est.n], 'info', 1.6); } });
-  return { pon, est, cuenta, info, copas, al: f => avisa.push(f), suelos: suelos.size, setos: setos.length };
+  addEventListener('keydown', e => { if (e.code === 'F8' && !e.repeat && /[?&]revisa/.test(location.search)) { pon((est.n + 1) % 3); say(['COMO ESTÁ', 'MAQUETA', 'MAQUETA CON LUZ DE TARDE'][est.n], 'info', 1.6); } });
+  return { pon, est, uMov, cuenta, info, copas, al: f => avisa.push(f), suelos: suelos.size, setos: setos.length };
 })();

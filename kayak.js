@@ -76,3 +76,7 @@ const KAY = (() => {
   return { S, cerca, coge, step, place, tick, coloca, net, suelta };
 })();
 window.__KAY = KAY;
+ACT.kayak = {   // su ficha (actividades.js)
+  paso: KAY.step, pon: KAY.place, cam: 6, camAgua: true, mando: 'REMAR', bajar: 'BAJAR', accion: 'DEPRISA', musica: 'sup',
+  marcador() { kmh(R.v); puntos(); marca('EN EL KAYAK'); },
+};

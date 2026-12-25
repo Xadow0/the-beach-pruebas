@@ -1,5 +1,5 @@
 'use strict';
-// MAQUETA: LAS PERSONAS. No forma parte del juego (la carga herramientas/servidor.mjs --maqueta, detrás de graficos.js).
+// LAS PERSONAS. Pieza de los gráficos nuevos: se carga detrás de graficos.js.
 // 1. Andar y correr con la mecánica de verdad: cuánto tiempo apoya cada pie, el impulso con la punta, el talón que sube al glúteo, la fase en el
 //    aire al correr, los codos doblados y el torso girando al contrario que la cadera. El pie que apoya va hacia atrás a la velocidad a la que avanzas.
 // 2. La piel deja pasar algo de luz y el neopreno es tela mate, no plástico. 3. Los hombros caen al bajar los brazos.
