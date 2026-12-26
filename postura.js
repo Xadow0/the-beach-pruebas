@@ -30,11 +30,6 @@ function computePose(t) {
   if (m === 'kite') {
     const bz = 0.5 + 0.15 * (1 - pw);   // brazos casi estirados, la barra a la altura del pecho
     J.aF.copy(J.ch).add(V3(0.22, -0.02 + 0.1 * leanBack, bz)); J.aB.copy(J.ch).add(V3(-0.22, -0.02 + 0.1 * leanBack, bz));
-    if (R.air && R.air.grab > 0.01) {   // grab: la mano de atrás al canto de los dedos, entre los pies
-      riderRoot.updateMatrixWorld(true);
-      const g = body.worldToLocal(boardGroup.localToWorld(tmp.a.set(-0.08 * sb, 0.12, 0.2 * R.s)));
-      J.aB.lerp(g, R.air.grab); J.ch.y -= 0.12 * R.air.grab; J.hd.y -= 0.1 * R.air.grab;
-    }
   } else if (m === 'wing') {
     // el ala delante y por encima, con el borde de ataque hacia proa y la envergadura inclinada
     WP.C.copy(J.ch).add(V3(sb * 0.05, 0.32 - 0.1 * (1 - pw) + 0.1 * (R.surge || 0), 0.62 - 0.2 * (R.surge || 0)));   // con el tirón, el ala hacia el pecho
@@ -61,8 +56,26 @@ function computePose(t) {
       J[sb > 0 ? 'aB' : 'aF'].lerp(leP, fk);                                                  // la de atrás lo coge por ahí, como en la foto
     }
   }
+  if (R.air && R.air.grab > 0.01 && m !== 'sup') {   // grab: la mano al canto de la tabla. Cuál y dónde, en trucos.js; sin decirlo, la de atrás entre los pies
+    riderRoot.updateMatrixWorld(true);
+    const [, mano, largo, canto] = TRUCO.AGARRES[R.air.agK || 'indy'], k = R.air.grab, H = J[(mano === 'B') === (sb > 0) ? 'aB' : 'aF'];
+    const g = body.worldToLocal(boardGroup.localToWorld(tmp.a.set(largo * sb, 0.12, canto * R.s)));
+    if (R.air.agK) agachaAgarre(k, g, canto, H); else { J.ch.y -= 0.12 * k; J.hd.y -= 0.1 * k; }
+    H.lerp(g, k);
+  }
   if (fallen) { J.aF.copy(J.sF).add(V3(0.3, 0.1, 0.3)); J.aB.copy(J.sB).add(V3(-0.3, 0.1, 0.3)); }
   J.eF.lerpVectors(J.sF, J.aF, 0.5).add(V3(0.04, -0.07, 0.03)); J.eB.lerpVectors(J.sB, J.aB, 0.5).add(V3(-0.04, -0.07, 0.03));
+}
+// para llegar a la tabla no basta con estirar el brazo: se encoge, con las rodillas arriba y el pecho hacia el canto que agarra
+function agachaAgarre(k, g, canto, H) {
+  const baja = (J.hF.y - 0.4) * k, talon = canto < 0, hz = lerp(J.hF.z, talon ? -0.1 : -0.24, k), y0 = J.ch.y;
+  for (const P of [J.hF, J.hB]) { P.y -= baja; P.z = hz; }
+  J.kF.lerp(tmp.c.set(0.4, 0.52, 0.24), k); J.kB.lerp(tmp.c.set(-0.4, 0.52, 0.24), k);
+  const dx = clamp((g.x - J.ch.x) * 0.55, -0.24, 0.24) * k, dy = (0.66 - J.ch.y) * k, dz = ((talon ? -0.1 : 0.08) - J.ch.z) * k;
+  for (const P of [J.ch, J.sF, J.sB, J.hd]) { P.x += dx; P.y += dy; P.z += dz; }
+  J.hd.z += (talon ? 0.1 : 0.04) * k;   // la cabeza, mirando hacia delante
+  const otra = H === J.aF ? J.aB : J.aF, sube = (J.ch.y - y0) * 0.6;   // la otra mano sigue en la barra o en el ala, que baja un poco con él
+  otra.y += sube; if (GAME.mode === 'wing') WING.g.position.y += sube;
 }
 function placeRider(t) {
   if (R.state === 'walk') { placeWalk(t); return; }
@@ -123,6 +136,7 @@ function updateKite(dt) {
   KITE.tilt = lerp(KITE.tilt || 0, tilt, clamp(dt * 3, 0, 1));   // la barra entra poco a poco: sin tirones
   // giro del morro: progresivo con la barra; en el kiteloop da la vuelta entera
   KITE.psi += KITE.tilt * (1.8 + 0.5 * R.power) * dt;
+  KITE.psi += TRUCO.morro(dt);
   if (KITE.loop > 0) { KITE.loop = Math.max(0, KITE.loop - dt / 1.3); KITE.psi += sd * TAU / 1.3 * dt; }
   // velocidad: corre en el centro de la ventana y se para en el borde
   const HP = Math.PI / 2, e0 = Math.hypot(KITE.kx, KITE.el / HP);
@@ -186,6 +200,7 @@ function updateKite(dt) {
   if (el < elReq) { el = elReq; KITE.pos.copy(KITE.barC).addScaledVector(dir, LINE * Math.cos(el)); KITE.pos.y += LINE * Math.sin(el); Z.subVectors(KITE.pos, KITE.barC).normalize(); }
   KITE.g.position.copy(KITE.pos);
   KITE.g.updateMatrixWorld(true);
+  KITE.forma(KITE.g, wk ? clamp(WK.kg * 2 - 1, 0, 1) : 0);
   if (wk) { kiteToGround(); Z.subVectors(KITE.pos, KITE.barC).normalize(); }
   // barra y líneas: las delanteras salen del centro, las traseras de los extremos
   const bd = KITE.barDir, c = KITE.barC;
@@ -195,10 +210,10 @@ function updateKite(dt) {
   KITE.ln = 0;
   KITE.line(c, split, 0, 0, 0);
   if (!wk || WK.bar === 'hand') KITE.line(body.localToWorld(V3().addVectors(J.hF, J.hB).multiplyScalar(0.5).add(V3(0, 0.08, 0.12))), c, 0, 0, 0);   // arnés: le tira de la cintura
-  KITE.line(split, KITE.g.localToWorld(V3().copy(KITE.at.fl)), sag, t * 23, 0);
-  KITE.line(split, KITE.g.localToWorld(V3().copy(KITE.at.fr)), sag, t * 23 + 2, 0);
-  KITE.line(V3().copy(c).addScaledVector(bd, -0.26), KITE.g.localToWorld(V3().copy(KITE.at.bl)), sag * 1.1, t * 19 + 4, 1);
-  KITE.line(V3().copy(c).addScaledVector(bd, 0.26), KITE.g.localToWorld(V3().copy(KITE.at.br)), sag * 1.1, t * 19 + 6, 2);
+  KITE.line(split, KITE.g.localToWorld(KITE.ancla(KITE.g, 'fl')), sag, t * 23, 0);
+  KITE.line(split, KITE.g.localToWorld(KITE.ancla(KITE.g, 'fr')), sag, t * 23 + 2, 0);
+  KITE.line(V3().copy(c).addScaledVector(bd, -0.26), KITE.g.localToWorld(KITE.ancla(KITE.g, 'bl')), sag * 1.1, t * 19 + 4, 1);
+  KITE.line(V3().copy(c).addScaledVector(bd, 0.26), KITE.g.localToWorld(KITE.ancla(KITE.g, 'br')), sag * 1.1, t * 19 + 6, 2);
   KITE.lineGeo.setDrawRange(0, KITE.ln);
   KITE.lineGeo.attributes.position.needsUpdate = true; KITE.lineGeo.attributes.color.needsUpdate = true;
   // la tela tiembla en el borde de salida, más con poca tensión
