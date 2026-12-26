@@ -133,6 +133,38 @@ const PISTA = (() => {
       .renderOrder = 3;
   }
 
+  // los bordes de las rampas, a rayas: así se ve de lejos dónde hay que soltar el impulso. En las que tienen dos caminos, el alto va en naranja.
+  // Van todos en una sola malla
+  {
+    const tex = canvasTex(64, 64, (c, w, h) => {
+      c.fillStyle = '#f1eee4';
+      c.fillRect(0, 0, w, h);
+      c.fillStyle = '#24262a';
+      for (const x of [-w, 0]) {
+        c.beginPath();
+        for (const [a, b] of [[x, h], [x + w / 2, h], [x + w * 1.5, 0], [x + w, 0]]) c.lineTo(a, b);
+        c.fill();
+      }
+    }, { repeat: true });
+    const P2 = [], U2 = [], C2 = [], I2 = [];
+    for (const j of TRAZO.SALTOS) {
+      const D = [-4.3, -3, -1.7, -1.3, 0, 1.5, 3, 4.3], G = tira(j.s - 0.75, j.s - 0.1, 0.65 / 2, D, (s, d) => (j.k && d < -1.5 ? [1, 0.42, 0.06, 0.92] : [1, 1, 1, 0.8]), 0.055);
+      const n = P2.length / 3, p = G.attributes.position;
+      P2.push(...p.array);
+      C2.push(...G.attributes.color.array);
+      for (let i = 0; i < p.count; i++) U2.push(D[i % D.length] / 1.3, Math.floor(i / D.length) / 2);
+      for (const k of G.index.array) I2.push(k + n);
+    }
+    const G = new T.BufferGeometry();
+    G.setAttribute('position', new T.Float32BufferAttribute(P2, 3));
+    G.setAttribute('uv', new T.Float32BufferAttribute(U2, 2));
+    G.setAttribute('color', new T.Float32BufferAttribute(C2, 4));
+    G.setIndex(I2);
+    G.computeVertexNormals();
+    cose(new T.Mesh(G, MAT(0xffffff, 0.9, 0, { map: tex, vertexColors: true, transparent: true, polygonOffset: true, polygonOffsetFactor: -6,
+      polygonOffsetUnits: -12 }))).renderOrder = 3;
+  }
+
   // ---- lo que está de pie. en(s, d) → un sitio de la pista y cómo girar las piezas para que miren a quien llega
   const P = [], Y = (x, z) => groundH(x, z), choca = (x, z, r, b) => OBST.push([x, z, r, b]);
   const poste = (x, z, h, r, c) => P.push([cil(r, h, 10), c, [x, Y(x, z) + h / 2, z]]);
@@ -234,7 +266,7 @@ const PISTA = (() => {
     }
     const col = [0xf26a1b, 0xf4f1ea, 0x5b5088, 0xf2cf12];
     TRAZO.SALTOS.forEach((j, n) => {
-      if (j.n === 'caida') return;
+      if (j.n === 'caida' || j.n === 'salida') return;
       for (const s of [-1, 1]) {
         const [x, z] = TRAZO.punto(j.s, s * (FIN + 0.2)), y = Y(x, z);
         poste(x, z, 3.2, 0.03, 0xe8e6e0);
@@ -248,8 +280,8 @@ const PISTA = (() => {
     }
   }
 
-  // ---- el aparcamiento, junto a la salida: cuatro plazas, un toldo y el cartel
-  const box = i => [-56 + i * 4.2, 221.4];
+  // ---- el aparcamiento, antes de la salida: cuatro plazas en batería que apuntan a la línea, un toldo y el cartel
+  const BH = -Math.PI / 4, box = i => [-93.2 + i * 4.2, 221.6, BH];   // se arranca de frente y se llega a la salida sin dar marcha atrás
   {
     const [x0, z0] = [-66.5, 222], y = Y(x0, z0);
     for (const [a, b] of [[-2.4, -2], [2.4, -2], [-2.4, 2], [2.4, 2]]) {
@@ -277,7 +309,7 @@ const PISTA = (() => {
       [x0 + a, y + 0.56, z0 - 1.2], [Math.PI / 2, 0, 0]]);
     choca(x0, z0 + 1, 0.9);
     choca(x0 + 1.95, z0 - 1.2, 0.5);
-    for (let i = 0; i <= 4; i++) P.push([new T.BoxGeometry(0.14, 0.05, 4), 0xf1ede2, [box(i)[0] - 2.1, Y(box(i)[0] - 2.1, 221.4) + 0.02, 221.4]]);
+    for (let i = 0; i <= 4; i++) P.push([new T.BoxGeometry(0.14, 0.05, 4.6), 0xf1ede2, [box(i)[0] - 2.1, Y(box(i)[0] - 2.1, 221.6) + 0.02, 221.6], [0, -BH - Math.PI / 2, 0]]);
     const kx = -37.4, kz = 219.4, m = cartel(512, 320, (c, w, h) => {
       c.fillStyle = '#e9dfca';
       c.fillRect(0, 0, w, h);

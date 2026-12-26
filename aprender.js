@@ -5,7 +5,8 @@
 //  - Se entra desde Actividades («Aprender») o desde la tarjeta que sale la primera vez que coges un deporte. «Salir» está siempre a la vista.
 //  - Cada paso solo dice qué parte lleva hecha, de 0 a 1 (p); al llegar a 1 pasa al siguiente. No para la partida ni cambia nada para los demás.
 //  - Si te atascas sale una pista, y luego «Saltar paso». Lo que ya se ha aprendido se guarda en el móvil de cada uno.
-//  Para añadir un deporte: una entrada en CURSOS. Paso: t (título), x (qué hacer), m (mando iluminado), g (gesto del dedo), p(c, dt), r (pista).
+//  Para añadir un deporte: una entrada en CURSOS. Paso: t (título), x (qué hacer), m (mando iluminado), g (gesto del dedo), p(c, dt), r (pista);
+//  y, si el paso es en otro sitio, va() te lleva.
 const APRENDER = (() => {
   const CLAVE = 'playa-aprender', PISTA = 16, SALTA = 32;
   const S = { on: null, i: 0, hechos: {} };
@@ -33,6 +34,9 @@ const APRENDER = (() => {
   const AGARRE = { t: 'Agarra la tabla', x: 'En el aire: mantén AGARRE y suéltalo antes de caer', m: 'bAg', g: 'mantiene', r: 'Aguanta el botón medio segundo como mínimo',
     p: c => salto(c, lleva(/Indy|Nose|Tail|Melon|Stale/)) };
 
+  const BAJASUBE = { t: 'Baja y sube', x: 'Círculo abajo para coger velocidad y arriba para volver a subir', m: 'stL', g: 'altos', r: 'Bajando se corre, subiendo se frena',
+    p: c => { const q = tubo(); if (q.th < -0.35) c.b = 1; if (c.b && q.th > 0.3) c.s = 1; return (c.b ? 0.5 : 0) + (c.s ? 0.5 : 0); } };
+
   const CURSOS = {
     kite: { n: 'Kite', ico: 'kite', va: () => alMar('kite'), es: () => navega('kite'), pasos: [
       { t: 'Mueve la cometa', x: 'Lleva la barra a un lado y a otro', m: 'stL', g: 'lados', r: 'Pon el dedo en la barra de la izquierda y deslízalo',
@@ -52,8 +56,7 @@ const APRENDER = (() => {
       { ...VERDE, r: 'Volando o rápido, el botón PUMP pasa a SALTO' }, CAER, GIRO] },
     surf: { n: 'Surf', ico: 'surf', va: () => { ponSurf(); toWaves(false); }, es: () => surfB() && R.state === 'ride', pasos: [
       { t: 'Coge la ola', x: 'Rema hacia la playa, por delante de la ola', m: 'stL', g: 'arriba', r: 'Si se te escapa, Actividades → A las olas', p: () => R.sw ? 1 : 0 },
-      { t: 'Baja y sube', x: 'Círculo abajo para coger velocidad y arriba para volver a subir', m: 'stL', g: 'altos', r: 'Bajando se corre, subiendo se frena',
-        p: c => { const q = tubo(); if (q.th < -0.35) c.b = 1; if (c.b && q.th > 0.3) c.s = 1; return (c.b ? 0.5 : 0) + (c.s ? 0.5 : 0); } },
+      BAJASUBE,
       { t: 'Vuela', x: 'Baja del todo y sube rápido hasta salir por arriba', m: 'stL', g: 'altos', r: 'Aléjate antes de la espuma: pegado a ella te metes en el tubo',
         p: c => { if (tubo().air) c.v = 1; return c.v ? 1 : 0; } },
       { t: 'Da una vuelta', x: 'En el aire: mantén el círculo a un lado y suelta en lo verde', m: 'stL', g: 'lados', r: 'Suelta un poco antes de ir derecho',
@@ -65,7 +68,23 @@ const APRENDER = (() => {
       { t: 'Gira', x: 'Círculo a un lado y a otro', m: 'stL', g: 'lados', r: 'Primero a un lado y luego al otro',
         p: (c, dt) => { const x = IN.L.x + (IN.kb.KeyD ? 1 : 0) - (IN.kb.KeyA ? 1 : 0); if (x > 0.4) c.d = 1; if (x < -0.4) c.i = 1; return (c.d ? 0.5 : 0) + (c.i ? 0.5 : 0); } },
       { t: 'Rema fuerte', x: 'Mantén SPRINT mientras remas', m: 'bJump', g: 'mantiene', r: 'Las dos manos a la vez: círculo y botón',
-        p: (c, dt) => suma(c, dt, (IN.btn.jump || IN.kb.Space) && (R.padK || 0) > 0.2, 1.5) }] },
+        p: (c, dt) => suma(c, dt, (IN.btn.jump || IN.kb.Space) && (R.padK || 0) > 0.2, 1.5) },
+      { t: 'Coge una ola', x: 'Rema hacia la playa, por delante de la ola', m: 'stL', g: 'arriba', r: 'Si se te escapa, Actividades → A las olas', va: () => toWaves(false), p: () => R.sw ? 1 : 0 },
+      { ...BAJASUBE },
+      { t: 'Gira con el remo', x: 'En la ola: mantén REMO y señala hacia el otro lado', m: 'bJump', g: 'mantiene', r: 'Con el remo dentro, la tabla gira cerrada',
+        p: (c, dt) => suma(c, dt, tubo().pala && Math.abs(tubo().om) > 0.8, 0.5) }] },
+    cross: { n: 'Motocross', ico: 'motorbike', va: () => enMoto(), es: () => WK.ph === 'drive' && !!CAR.K.cross, espera: 45, pasos: [
+      { t: 'Arranca', x: 'Mantén pisado el acelerador y gira con la palanca', m: 'pGas', g: 'mantiene', r: 'Sigue la pista: las flechas amarillas marcan las curvas',
+        p: (c, dt) => suma(c, dt, CAR.v > 6, 2) },
+      { t: 'Salta', x: 'Coge velocidad y pasa por encima de una rampa', m: 'pGas', g: 'mantiene', r: 'Las rampas tienen banderas a los lados',
+        p: c => brinca(c, u => u.met > 7) },
+      { t: 'Impulso', x: 'Antes de la rampa mantén IMPULSO, y suéltalo en el borde', m: 'mCab', g: 'mantiene', r: 'Te encoges y saltas al soltar: hazlo cuando ponga ¡Suelta!',
+        p: c => brinca(c, u => u.imp > 0.3) },
+      { t: 'Mortal', x: 'Salta con IMPULSO y, en el aire, palanca atrás. Suelta antes de acabar la vuelta', m: 'mVol', g: 'abajo',
+        r: 'La moto pequeña es la tuya: verde es como hay que caer. Para frenarla, palanca al otro lado',
+        p: c => brinca(c, u => u.N.some(n => /flip/.test(n))) },
+      { t: 'Truco', x: 'En el aire: mantén TRUCO y suelta antes de caer', m: 'mCab', g: 'mantiene', r: 'Desliza arriba o abajo para hacer otros',
+        p: c => brinca(c, u => u.N.some(n => /Superman|manos|Nac/.test(n))) }] },
     // al subir a la barca sale su menú: el tutorial elige él «Hacer wake», que es a lo que se viene
     wake: { n: 'Wake', ico: 'wake', va: () => EQUIPO.ve('wake', R.x, R.z), es: () => __TW.on.v && __TW.on.mode === 'wake', espera: 25,
       prepara: () => { const b = __TW.on.v && __TW.on.mode === 'menu' && !c.p && document.querySelector('.btn[data-a="wake"]'); if (b) { c.p = 1; b.click(); } }, pasos: [
@@ -83,6 +102,13 @@ const APRENDER = (() => {
     if (m === 'sup' && isSurf(GEAR.sb)) setSup('menta'); setMode(m);
     const q = nearestSpot(m === 'sup' ? 900 : 1400, m === 'sup' ? -420 : -1500, seaOK, 3000); if (q) sailAt(...q);
     if (m === 'wing') { R.v = 1; R.foilOn = false; R.foil = 0; }   // parado en el agua: despegar es el primer paso
+  }
+  // la moto: una que esté libre, pasada la salida del circuito, y ya subido
+  const brinca = (c, f) => { const u = MOTOX.ultimo; if (c.u === undefined) c.u = u; return u && u !== c.u && u.como !== 'caida' && f(u) ? 1 : 0; };
+  function enMoto() {
+    const m = MOTOX.L.find(m => !m.who) || MOTOX.L[0], [x, z, h] = TRAZO.punto(8); landAt(MOTOX.L[0].home.x - 1.6, MOTOX.L[0].home.z + 2.2); if (m.who) return;
+    Object.assign(m, { x, z, h, vh: h, v: 0, used: true, seat: 1, off: false, hb: 0, npc: 0, n: (m.n || 0) + 1 }); MOTOX.quita(m); CAR = m; WK.cy = h; setPh('drive');
+    camera.position.set(x - Math.cos(h) * 5, groundH(x, z) + 2, z - Math.sin(h) * 5); WK.look = null;   // la cámara, ya detrás: si no, cruza los árboles
   }
   function ponSurf() { if (!isSurf(GEAR.sb)) setSup('s_fina'); setMode('sup'); }
 
@@ -103,14 +129,14 @@ const APRENDER = (() => {
   }
   function empieza(k) { S.on = k; S.i = 0; c = {}; fin = 0; ofrece = null; paso(); }
   function paso() {
-    const P = CURSOS[S.on].pasos, q = P[S.i]; c = { t: 0 };
+    const P = CURSOS[S.on].pasos, q = P[S.i]; c = { t: 0 }; if (q.va) q.va();
     pon(S.i + 1 + '/' + P.length, q.t, q.x, '', 'Salir', ''); D.e.className = ''; D.ba.style.width = '0%'; luz(q.m === 'dos' ? ['stL', 'stR'] : [q.m]);
   }
   function pasa(saltado) {
     const P = CURSOS[S.on].pasos; if (!saltado) { D.e.className = 'bien'; sfxThump(520, 0.18, 0.12); }
     if (++S.i < P.length) { if (saltado) paso(); else fin = 0.9; return; }
     const k = S.on; marca(k, 2); S.on = null; luz([]); D.dedo.hidden = true;
-    pon('✓', '¡Ya sabes ' + CURSOS[k].n.toLowerCase() + '!', 'Lo tienes siempre en Actividades', '', 'Cerrar', ''); D.e.className = 'bien'; D.ba.style.width = '100%'; fin = 5;
+    pon('✓', '¡Ya sabes ' + CURSOS[k].n.toLowerCase() + '!', 'Lo tienes siempre en Actividades', '', 'Cerrar', ''); D.e.className = 'bien'; D.ba.style.width = '100%'; fin = 3;
   }
   function para() { S.on = null; c = {}; fin = 0; if (D) { D.e.hidden = true; D.dedo.hidden = true; luz([]); } }
 
@@ -121,7 +147,8 @@ const APRENDER = (() => {
     const k = q.g + Math.round(b.left) + ',' + Math.round(b.top); if (D.k === k) return; D.k = k;
     D.dedo.className = q.g; D.dedo.style.left = b.left + b.width / 2 + 'px'; D.dedo.style.top = b.top + b.height / 2 + 'px';
   }
-  const usando = q => q.m === 'stL' ? IN.L.on : q.m === 'stR' ? IN.R.on : q.m === 'bJump' ? !!IN.btn.jump : false;
+  const usando = q => q.m === 'stL' ? IN.L.on : q.m === 'stR' ? IN.R.on : q.m === 'bJump' ? !!IN.btn.jump : q.m === 'pGas' ? !!IN.btn.gas
+    : q.m === 'mCab' ? !!IN.btn.caba : q.m === 'mVol' ? Math.abs(IN.L.x) + Math.abs(IN.L.y) > 0.1 : false;
 
   function tick(dt) {
     if (!D) monta();

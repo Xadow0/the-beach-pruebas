@@ -48,7 +48,7 @@ function beginBeach() {
   setPh('glide'); sfxSplash(0.35); say('A LA ARENA', 'info', 1.4);
 }
 // ---- volver al agua: ir hasta el material y recogerlo
-function beginBack() { if (WK.ph !== 'free') return; setPh('go'); WK.stuck = 0; say('A NAVEGAR', 'info', 1.2); }
+function beginBack() { if (WK.ph !== 'free') return; if (!SALIDA.hay()) SALIDA.guarda(); setPh('go'); WK.stuck = 0; say('A NAVEGAR', 'info', 1.2); }
 // dejarlo todo como navegando (al irse al menú, a las olas, mar adentro…)
 function walkOff() { if (!WK.ph && R.state !== 'walk') return; if (PL.on) pierQuit(); equip(); R.state = 'ride'; WK.ph = null; WK.kg = 0; WK.mix = 0; WK.bar = 'hand'; WK.grace = 0; boardGroup.position.set(0, 0, 0); boardGroup.quaternion.identity(); R.toShore = false; KITE.qSave = null; CAM.off = CAM.lookOff = null; carReset(); }
 
@@ -160,10 +160,10 @@ function updateWalk(dt, S) {
     const nit = nearItem(), dg = WK.gear && !CAR.load ? Math.hypot(R.x - WK.gear.x, R.z - WK.gear.z) : 99, dc = carNear() ? Math.hypot(R.x - CAR.x, R.z - CAR.z) - 1 : 99, item = nit && nit.d < dg && nit.d < dc ? nit.it : null, car = !item && dc < dg; WK.car = car; WK.item = item; WK.ps = window.__SH ? SH.cerca() : null; if (WK.ps && car && dc + 1 < Math.hypot(R.x - CARS[WK.ps.i].x, R.z - CARS[WK.ps.i].z) + 1.5) WK.ps = null;   // primero, lo que tienes al lado; no el que pasa con otro
      WK.ns = WK.ps ? null : nearSled();
     const near = !item && !car && dg < 3.2; WK.near = near; const col = WK.col = !near && !item && window.__CTL && CTL.turno() || (near || car || item || WK.ps && VID.rol() !== 'poli' || WK.ns ? null : TR.blanco());   // alguien a mano: colleja
-    if (m > 0.12) { dir = WK.cy + Math.atan2(ix, iy); const run = k.ShiftLeft || k.ShiftRight || IN.btn.corre || IN.btn.jump && !near && !item && !((col || WK.obj) && !WK.press) || m > 0.97 && IN.L.on && WK.push > 1.2; want = run ? 4.3 : 0.5 + 1.25 * m; WK.push = m > 0.97 ? (WK.push || 0) + dt : 0; if (WK.camT > 1.2) WK.cy += angDiff(WK.cy, dir) * clamp(dt * 0.9, 0, 1) * (Math.abs(angDiff(WK.cy, dir)) < 2.2 ? smooth(0.22, 0.6, Math.abs(ix)) : 0); }
+    if (m > 0.12) { dir = WK.cy + Math.atan2(ix, iy) + MAREO.gira * 0.85; const run = k.ShiftLeft || k.ShiftRight || IN.btn.corre || IN.btn.jump && !near && !item && !((col || WK.obj) && !WK.press) || m > 0.97 && IN.L.on && WK.push > 1.2; want = run ? 4.3 : 0.5 + 1.25 * m; WK.push = m > 0.97 ? (WK.push || 0) + dt : 0; if (WK.camT > 1.2) WK.cy += angDiff(WK.cy, dir) * clamp(dt * 0.9, 0, 1) * (Math.abs(angDiff(WK.cy, dir)) < 2.2 ? smooth(0.22, 0.6, Math.abs(ix)) : 0); }
     const deep = groundH(R.x, R.z); if (deep < -0.15) want *= 0.62;   // por el agua se anda más despacio
     if (want > 0.3 && deep < -0.55 && !marAt(R.x, R.z)) { const x = R.x + Math.cos(dir) * 0.7, z = R.z + Math.sin(dir) * 0.7; if (groundH(x, z) < -0.78 && NAD.agua(x, z)) { NAD.entra(R.x, R.z, dir, 'A NADAR', 0); return; } }   // donde cubre, nada
-    const sube = !!(IN.btn.exit || k.Enter), se = sube && !WK.pe && WK.t > 0.25; WK.pe = sube; if (se) { if (WK.ps) { SH.empieza(WK.ps); return; } if (WK.ns) { beginSled(WK.ns); return; } if (car) { beginCar(); WK.press = true; return; } }   // el botón naranja: subir
+    const sube = !!(IN.btn.exit || k.Enter), se = sube && !WK.pe && WK.t > 0.25; WK.pe = sube; if (se) { if (WK.ps) { SH.empieza(WK.ps); return; } if (WK.ns) { beginSled(WK.ns); return; } if (car) { beginCar(); WK.press = true; return; } if (window.__VAL && VALLAS.salta()) return; }   // el botón naranja: subir, o saltar la valla
     const act = IN.btn.jump || k.Enter; if (act && !WK.press) { if (near) { beginBack(); fija(null); WK.pe = true; } else if (item) takeItem(item); else if (col) VID.actua(col); else if (WK.obj) VID.coge(WK.obj); } WK.press = act; if (WK.sl > 0) want = 0; if (WK.gp > 0.5) want = Math.min(want, 0.6);
   } else if (WK.ph === 'go') {
     if (kite && t <= dt * 1.5 && window.__KTR) KITERS.llama(WK.ks.p);

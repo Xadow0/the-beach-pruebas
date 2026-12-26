@@ -22,6 +22,7 @@ const PANT = {
   mide() { const v = renderer.getSize(new T.Vector2()); if (v.x === innerWidth && v.y === innerHeight) return; renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); sprayMat.uniforms.uScale.value = innerHeight * 0.5; },
 };
 for (const n of ['pointerup', 'touchend', 'click']) addEventListener(n, e => { if (GAME.running && !(e.target.closest && e.target.closest('#menu, #guia'))) PANT.entra(); }, true);
+setInterval(PANT.mide, 400);   // si se gira el móvil mientras carga no llega ningún aviso, y se quedaba dibujado a medias
 for (const n of ['fullscreenchange', 'webkitfullscreenchange', 'orientationchange']) (n[0] === 'o' ? window : document).addEventListener(n, () => { for (const t of [80, 350, 900]) setTimeout(PANT.mide, t); QUAL.z = 2.5; });
 const vuelve = () => { if (document.hidden) return; qualVuelve(); for (const t of [80, 500]) setTimeout(PANT.mide, t); for (const s of [IN.L, IN.R, IN.M]) { s.on = false; s.x = s.y = 0; } touches.clear(); IN.btn = Object.fromEntries(Object.keys(IN.btn).map(k => [k, false])); };
 document.addEventListener('visibilitychange', vuelve); addEventListener('pageshow', e => { if (e.persisted) vuelve(); });
@@ -89,28 +90,32 @@ function frame() {
     const S = readSticks();
     if (window.__SH) SH.tick(dt); VUELCO.sala();
     updateRider(dt, S); pierWatch(dt); if (surfB()) WK.right = 0;   // la tabla de surf no lleva remo
-    placeRider(t); if (window.__TW) __TW.tick(dt, t); SILMOT.tick(); TERRAZA.tick(dt, t); if (window.__KET) { KET.tick(dt, t); PIR.tick(dt, t); } if (window.__FI) __FI.tick(dt, t); if (window.__PES) PES.tick(dt, t); if (window.__BUC) BUC.tick(dt, t); if (NAUT.near) NAUT.near();
+    placeRider(t); if (window.__TW) __TW.tick(dt, t); SILMOT.tick(); if (window.__ZOD) ZOD.tick(); MAREO.tick(dt); if (window.__SEN) SENTAR.tick(); TERRAZA.tick(dt, t); ROTONDAS.tick(dt, t); MALABARES.tick(dt, t); if (window.__KET) { KET.tick(dt, t); PIR.tick(dt, t); } if (window.__FI) __FI.tick(dt, t); if (window.__PES) PES.tick(dt, t); if (window.__BUC) BUC.tick(dt, t); if (NAUT.near) NAUT.near();
     updateKite(dt);
-    netSend(dt); updatePeers(dt, t); if (window.__KTR) KITERS.tick(dt, t); if (window.__GEN) __GEN.tick(dt, t); if (window.__FUT) FUT.tick(dt, t); if (window.__TEN) TENIS.tick(dt, t); if (window.__COM) { COMPLEJO.tick(dt, t); NADO.tick(dt); } if (window.__BAS) BASQUET.tick(dt, t);
+    netSend(dt); updatePeers(dt, t); if (window.__KTR) KITERS.tick(dt, t); if (window.__GEN) __GEN.tick(dt, t); if (window.__FUT) FUT.tick(dt, t); if (window.__TEN) TENIS.tick(dt, t); if (window.__VOL) { VOLEY.tick(dt, t); PERROS.tick(dt, t); } if (window.__GOL) MINIGOLF.tick(dt, t); if (window.__COM) { COMPLEJO.tick(dt, t); NADO.tick(dt); } if (window.__BAS) BASQUET.tick(dt, t);
     CRONO.tick(dt);
     if (window.__GRU) { MUELLE.tick(dt); ASTILLERO.tick(dt, t); PRACTICOS.tick(dt); GRUAS.tick(dt, t); }
     if (window.__CAR) CARRES.tick(dt, t);
+    if (window.__VAR) VARADERO.tick(dt, t); if (window.__SKA) SKATE.tick(dt, t); if (window.__PAS) PASEANTES.tick(dt, t);
     if (window.__EST) ESTIB.tick(dt, t);
     if (window.__VEN) VENTA.tick(dt, t);
     PUERTAS.tick(dt);
     updatePolicia(dt); CTL.tick(dt); TR.tick(dt, t); VID.tick(dt, t); if (window.__RCG) RCG.tick(dt, t); settleJeep(dt);
-    BUGGYS.tick(dt); PISTA.tick(dt); TR.tras(dt, t); if (window.__RCG) RCG.tras(dt, t); placeSleds(t); updateRescue(dt, t); updateTorre(dt, t); updatePuesto(dt, t); showPolicia(dt, t); CTL.show(dt, t); VID.show(dt, t); sfxJeep(dt); updateCalles(); updateBase(); updateTubes(dt, t);
-    updateSpray(dt);
+    BUGGYS.tick(dt); MOTOX.tick(dt); PISTA.tick(dt); TR.tras(dt, t); if (window.__RCG) RCG.tras(dt, t); placeSleds(t); updateRescue(dt, t); updateTorre(dt, t); updatePuesto(dt, t); showPolicia(dt, t); CTL.show(dt, t); VID.show(dt, t); sfxJeep(dt); updateCalles(); updateBase(); updateTubes(dt, t);
+    updateSpray(dt); ESTELA.tick(dt);
     updateTrail(dt, t);
-    if (GAME.running) { hud(); drawSticks(); SALTO.tick(dt); TRUCO.tick(); RUMBO.tick(dt); APRENDER.tick(dt); if (window.__MAN) __MAN.tick(); drawMap(); }
+    if (GAME.running) { hud(); drawSticks(); SALIDA.tick(); SALTO.tick(dt); TRUCO.tick(); RUMBO.tick(dt); APRENDER.tick(dt); if (window.__MAN) __MAN.tick(); drawMap(); }
     sfxUpdate(); VOZ.sigue();
   } else netSend(dt);   // en pausa también: así los demás te siguen viendo y te llegan las invitaciones
-  if (!window.__freeCam) updateCamera(dt);
+  if (!window.__freeCam) {
+    updateCamera(dt);
+    MAREO.camara();
+  }
   const rp = riderRoot.position;
   waterNear.position.set(Math.round(rp.x / 2) * 2, 0, Math.round(rp.z / 2) * 2);
   waterFar.position.set(Math.round(rp.x / 100) * 100, 0, Math.round(rp.z / 100) * 100);
   U.uNear.value.set(waterNear.position.x, waterNear.position.z);
-  sun.position.copy(rp).addScaledVector(SUN_DIR, 90); sun.target.position.copy(rp); sun.target.updateMatrixWorld();
+  sombraDelante(rp);
   sky.position.copy(camera.position); sombras();
   try {
     if (window.__BUC && BUC.bajo()) BUC.pintaTodo(); else renderer.render(scene, camera);   // bajo el agua se dibuja el fondo del mar

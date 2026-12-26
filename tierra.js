@@ -228,6 +228,7 @@ function landMat(map) {
     bi++; const n = B[q++], ESQ = bi === 236 || bi === 237, fl = ESQ ? bi === 236 ? 8 : 7 : B[q] & 255, sd = (B[q++] >> 8) & 63, P = []; for (let i = 0; i < n; i++) P.push([B[q++] / 10, B[q++] / 10]);
     if (bi === PLAZAS.FALSO) continue;
     let ax = 0, zc = 0; for (const [x, z] of P) { ax += x / n; zc += z / n; }
+    if (CANET.suyo(ax, zc)) continue;   // los de la plaza de Canet, en canet.js
     const nave = sd === 39 && ax > 1500, t = tileOf(ax), y0 = Math.max(0.4, groundH(ax, zc)) - 0.5, seaD = zc - Math.min(shoreZ(ax), 300);
     const AV = AVENIDA.FIN[bi], sh = AV && AV.sh, kind = AV && !(FLOJO && /lad[CO]|kios/.test(AV.kind)) ? AV.kind : ESQ ? 'rosa' : nave ? 'nave' : fl >= 11 ? 'torre' : fl <= 2 ? 'villa' : kinds[sd % (ax < -400 ? 7 : 6)], tej = URB.roof.get(bi), hb = fl >= 4 && !nave && (ax > 300 || zc < 135) ? 4.2 : 0, hf = nave ? 9 : fl * 3.05, top = y0 + 0.5 + hb + (hb ? (fl - 1) * 3.05 : hf);
     const k0 = 0.74 + (sd % 9) * 0.02, warm = 1 - ((sd >> 2) % 5) * 0.012, G = grp(kind, t), Gb = hb ? grp(kind === 'finca' ? 'bajoF' : 'bajo', t) : null, GL = grp('liso', t), floors = hb ? fl - 1 : fl;
@@ -287,23 +288,6 @@ function landMat(map) {
 // =====================================================================================
 const PROMS = [URB.pc, URB.pp];   // los paseos marítimos: Nou d'Octubre en Canet y el del Puerto
 {
-  // el pavimento de los paseos: baldosas de 40 cm con cenefa, sobre la foto (de cerca la foto no da para más)
-  const tile = canvasTex(512, 512, (c, w, h) => {
-    for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { const g = 196 + Math.random() * 18 | 0, k = i === 0 || i === 7 ? 0.74 : (i + j) % 4 === 0 ? 0.9 : 1; c.fillStyle = `rgb(${g * k | 0},${g * 0.95 * k | 0},${g * 0.87 * k | 0})`; c.fillRect(i * 64, j * 64, 64, 64); }
-    for (let i = 0; i < 2600; i++) { c.fillStyle = `rgba(60,50,40,${(Math.random() * 0.1).toFixed(2)})`; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
-    c.fillStyle = 'rgba(70,62,54,.55)'; for (let i = 0; i <= 8; i++) { c.fillRect(i * 64 - 1, 0, 2, h); c.fillRect(0, i * 64 - 1, w, 2); }
-  }, { repeat: true });
-  const G = new Geo();
-  for (const P of [[[1600, 303], [1640, 300], [1672, 222], [1692, 160], [1838, -228]]]) {
-    let u = 0; const q = P.flatMap(([a, b], i) => { if (!i) return [[a, b]]; const [c, d] = P[i - 1], n = Math.ceil(Math.hypot(a - c, b - d) / 6); return Array.from({ length: n }, (_, k) => [c + (a - c) * (k + 1) / n, d + (b - d) * (k + 1) / n]); });
-    q.forEach(([x, z], i) => {
-      const a = q[Math.max(0, i - 1)], b = q[Math.min(q.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l; if (i) u += Math.hypot(x - q[i - 1][0], z - q[i - 1][1]);
-      for (const s of [-1, 1]) { const px = x + nx * s * 3.6, pz = z + nz * s * 3.6; G.v(px, Math.max(groundH(px, pz), groundH(x, z)) + 0.05, pz, 0, 1, 0, (s + 1) / 2 * 2, u / 3.6); }
-      if (i) { const k = G.p.length / 3 - 4; G.i.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
-    });
-  }
-  const pav = new T.Mesh(G.build(), MAT(0xffffff, 0.9, 0, { map: tile, side: T.DoubleSide, envMapIntensity: 0.6 })); pav.receiveShadow = true; world.add(pav);
-
   // copas de hojas: planos con racimos pintados repartidos por una esfera, con las normales hacia fuera
   const leafT = canvasTex(256, 256, (c, w) => {
     c.clearRect(0, 0, w, w);
@@ -330,7 +314,7 @@ const PROMS = [URB.pc, URB.pp];   // los paseos marítimos: Nou d'Octubre en Can
   const trees = [], trunks = [], bushes = [], greens = [0xe2ecc2, 0xd2e0b0, 0xc4d8b4, 0xf0f0cc, 0xd8dcaa], Q = TERR.T;
   for (let i = 0; i < Q.length; i += 3) {
     if (IS_MOBILE && (i / 3) % 5 > 2) continue; { const c = URB.cls(Q[i] / 4, Q[i + 1] / 4); if (c === 1 || c === 4 || c === 2 && Q[i + 2] >> 8) continue; const x = Q[i] / 4, z = Q[i + 1] / 4, r = (Q[i + 2] & 255) / 20 * 1.15 + 0.3; if (x > -420 && x < 345 && [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r], [r * 0.7, -r * 0.7], [-r * 0.7, -r * 0.7]].some(([a, b]) => URB.cls(x + a, z + b) === 7)) continue; }   // la pista, despejada
-    if (AVENIDA.libre(Q[i] / 4, Q[i + 1] / 4)) continue;
+    if (AVENIDA.libre(Q[i] / 4, Q[i + 1] / 4) || CANET.libre(Q[i] / 4, Q[i + 1] / 4)) continue;
     if (enCampo(Q[i] / 4, Q[i + 1] / 4, 5 + (Q[i + 2] & 255) / 20)) continue;
     if (TRAZO.libre(Q[i] / 4, Q[i + 1] / 4, 5 + (Q[i + 2] & 255) / 16)) continue;   // ni en el circuito de buggys
     const x = Q[i] / 4, z = Q[i + 1] / 4, r = (Q[i + 2] & 255) / 20, bush = Q[i + 2] >> 8, y = groundH(x, z), k = (i * 7 % 13) / 13;
@@ -358,12 +342,15 @@ const PROMS = [URB.pc, URB.pp];   // los paseos marítimos: Nou d'Octubre en Can
     return G.build();
   })();
   const HG = buildCalles(); instChunks(canopy(IS_MOBILE ? 5 : 8, 0.8), leafM, HG); instChunks(canopy(IS_MOBILE ? 7 : 10, 1), leafM, AVENIDA.pon(), true);   // calles, paseos, tapias, coches… (calles.js) y el seto del paseo
-  const palms = []; for (const [P, off, st] of [[PROMS[0], -1.9, 12], [PROMS[0], 3.9, 12], [PROMS[1], 8, 11], [PROMS[1], 13, 11]]) for (const q of along(P, st, off)) if (URB.cls(q.x, q.z) === 2 && groundC(q.x, q.z) !== G_.BUILD && !nearAcc(q.x, q.z, 1.6) && !OBST.some(o => Math.hypot(o[0] - q.x, o[1] - q.z) < o[2] + 0.9)) palms.push({ ...q, wash: (Math.abs(q.x) * 7 | 0) % 5 === 0 });
+  const palms = []; for (const [P, off, st] of [[PROMS[1], 8, 11], [PROMS[1], 13, 11]]) for (const q of along(P, st, off)) if (URB.cls(q.x, q.z) === 2 && groundC(q.x, q.z) !== G_.BUILD && !nearAcc(q.x, q.z, 1.6) && Math.hypot(q.x - 601, q.z - 247.6) > 12 && !OBST.some(o => Math.hypot(o[0] - q.x, o[1] - q.z) < o[2] + 0.9)) palms.push({ ...q, wash: (Math.abs(q.x) * 7 | 0) % 5 === 0 });
   for (const q of along([[-690, -14], [-440, -8]], 12)) if (![[0, 0], [1.6, 0], [-1.6, 0]].some(([a, b]) => URB.cls(q.x + a, q.z + b) === 1)) palms.push({ ...q, wash: true });
   for (const [x, z] of [[-1333, 21], [-1335.6, 17.5], [-1338, 21.6], [-1339.4, 16.4], [-1342, 19.5], [-1336.8, 12.8], [-1341.6, 13.6]]) palms.push({ x, z, wash: true });   // el grupo de palmeras altas del Racó de Mar
-  for (const q of along([[1600, 296], [1668, 215], [1690, 160]], 14, -5)) palms.push({ ...q, wash: false });
+  for (const [x, z] of PASEO.PALMAS) palms.push({ x, z, wash: true });   // las del paseo del Pantalán (paseo.js)
+  for (const [x, z] of [[1214.3, 529.2], [1213.9, 531.3], [1549, 341], [1555, 335.5], [1562, 333], [1551, 332]]) palms.push({ x, z, wash: false });   // la rotonda del control y el parking de la travesía
+  CANET.siembra();
+  for (const q of [...CANET.PALMAS, ...GOLFD.PALMAS]) palms.push({ ...q, wash: false });
   const pt = [], pc = [];
-  for (const q of palms) { const k = Math.abs((q.x * 13.7) % 1), h = q.wash ? 9 + 5 * k : 5 + 3 * k, y = groundH(q.x, q.z); pt.push({ x: q.x, y: y - 0.1, z: q.z, sx: q.wash ? 0.19 : 0.32, sy: h, sz: q.wash ? 0.19 : 0.32, rz: 0.05 * (k - 0.5) }); pc.push({ x: q.x, y: y + h - 0.1, z: q.z, ry: k * 6, s: q.wash ? 0.62 : 1.05 }); OBST.push([q.x, q.z, 0.55]); }
+  for (const q of palms) { const k = Math.abs((q.x * 13.7) % 1), h = q.h || (q.wash ? 9 + 5 * k : 5 + 3 * k), g = q.baja ? 0.2 : q.fina ? 0.16 : q.wash ? 0.19 : q.h ? 0.26 : 0.32, y = groundH(q.x, q.z); pt.push({ x: q.x, y: y - 0.1, z: q.z, sx: g, sy: h, sz: g, rz: 0.05 * (k - 0.5) }); pc.push({ x: q.x, y: y + h - 0.1, z: q.z, ry: k * 6, s: q.s || (q.wash ? 0.62 : 1.05) }); OBST.push([q.x, q.z, 0.55]); }
   const barkT = canvasTex(64, 256, (c, w, h) => { c.fillStyle = '#8a745a'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 9) { c.fillStyle = y % 2 ? '#6d5a44' : '#9c866a'; for (let x = -8; x < w; x += 16) { c.beginPath(); c.moveTo(x + (y % 18 ? 8 : 0), y); c.lineTo(x + 8 + (y % 18 ? 8 : 0), y + 8); c.lineTo(x + 16 + (y % 18 ? 8 : 0), y); c.fill(); } } }, { repeat: true }); barkT.repeat.set(2, 5);
   const ptG = new T.CylinderGeometry(0.85, 1.15, 1, 9, 1, true); ptG.translate(0, 0.5, 0);
   instChunks(ptG, MAT(0xffffff, 0.95, 0, { map: barkT }), pt, true); instChunks(crown, MAT(0xffffff, 0.8, 0, { map: frondTex, alphaTest: 0.35, side: T.DoubleSide, vertexColors: true }), pc, true);
@@ -372,9 +359,12 @@ const PROMS = [URB.pc, URB.pp];   // los paseos marítimos: Nou d'Octubre en Can
   const lampG = mergeParts([[new T.CylinderGeometry(0.06, 0.1, 7, 8), 0x3b3f44, [0, 3.5, 0]], [new T.BoxGeometry(1.5, 0.1, 0.24), 0x3b3f44, [0.6, 7, 0]], [new T.BoxGeometry(0.5, 0.05, 0.2), 0xf4f1df, [1.05, 6.93, 0]]]);
   const benchG = mergeParts([[new T.BoxGeometry(1.8, 0.07, 0.45), 0xa77a4b, [0, 0.45, 0]], [new T.BoxGeometry(1.8, 0.4, 0.06), 0xa77a4b, [0, 0.78, 0.24], [0.15, 0, 0]], [new T.BoxGeometry(0.08, 0.45, 0.45), 0x55585c, [-0.75, 0.22, 0]], [new T.BoxGeometry(0.08, 0.45, 0.45), 0x55585c, [0.75, 0.22, 0]]]);
   const lamps = [], benches = [], vcM = MAT(0xffffff, 0.7, 0.1, { vertexColors: true });
-  for (const P of PROMS) { for (const q of along(P, 30, -2.6)) lamps.push({ x: q.x, y: groundH(q.x, q.z), z: q.z, ry: -q.a - Math.PI / 2 }); for (const q of along(P, 42, -3.9)) benches.push({ x: q.x, y: groundH(q.x, q.z), z: q.z, ry: -q.a }); }
-  for (const q of along([[1700, 120], [1835, -222]], 26, -1)) lamps.push({ x: q.x, y: groundH(q.x, q.z), z: q.z, ry: -q.a - Math.PI / 2 });
+  CANET.pon(canopy, leafM);
+  GOLFD.pon(canopy, leafM);
+  const tapado = q => OBST.some(o => Math.hypot(o[0] - q.x, o[1] - q.z) < o[2] + 0.9);
+  for (const P of PROMS) { for (const q of along(P, 30, P === URB.pc ? 6 : -2.6)) if (P !== URB.pc || URB.cls(q.x, q.z) === 2 && !tapado(q)) lamps.push({ x: q.x, y: groundH(q.x, q.z), z: q.z, ry: -q.a + (P === URB.pc ? 1 : -1) * Math.PI / 2 }); for (const q of along(P, 42, P === URB.pc ? -4.9 : -3.9)) if (P !== URB.pc || !tapado(q)) benches.push({ x: q.x, y: groundH(q.x, q.z), z: q.z, ry: -q.a }); }
   benches.mv = { r: 0.75, ma: 60, tu: 5.5, al: 0.28 }; lamps.mv = { r: 0.2, ma: 70, tu: 4, al: 0.12 }; instChunks(lampG, vcM, lamps, true); instChunks(benchG, vcM, benches, true); for (const b of benches) OBST.push([b.x, b.z, 0.9]); for (const l of lamps) OBST.push([l.x, l.z, 0.2]);
+  PASEO.pon();
 }
 
 // =====================================================================================
@@ -497,9 +487,11 @@ const PROMS = [URB.pc, URB.pp];   // los paseos marítimos: Nou d'Octubre en Can
   const rocks = [], tones = [0x9a8c78, 0x877b6a, 0xa79a86, 0x766c5f];
   for (const [P, w, h, dens] of RL) for (const q of along(P, 1)) for (let k = 0; k < dens * (IS_MOBILE ? 0.35 : 0.62); k++) {
     const o = rnd(-1, 1), x = q.x - Math.sin(q.a) * o * w * 1.02, z = q.z + Math.cos(q.a) * o * w * 1.02, y = h * (1 - Math.abs(o) ** 1.6) - 0.95 + rnd(-0.35, 0.25), s = rnd(0.8, 1.75);
+    if (PASEO.dentro(x, z) && PASEO.de(x, z)[1] > -9.5) continue;
     rocks.push({ x, y, z, rx: rnd(0, 6), ry: rnd(0, 6), rz: rnd(0, 6), sx: s * rnd(0.8, 1.35), sy: s, sz: s * rnd(0.8, 1.3), c: tones[(rnd() * 4) | 0] });
   }
   for (const [x, z] of [[-143, -239], [-128, -276]]) for (let k = 0; k < 14; k++) void ({ x: x + rnd(-4, 4), y: rnd(-0.6, 0.35), z: z + rnd(-4, 4), rx: rnd(0, 6), ry: rnd(0, 6), s: rnd(0.9, 1.8), c: tones[3] });   // las rocas sueltas frente a la bocana
+  for (const o of PASEO.rocas()) rocks.push({ ...o, c: tones[o.c] });
   instChunks(rk, new T.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), rocks, true);
 
   // Puerto Siles por dentro (muelles, pantalanes y barcos), en nautico.js
@@ -507,12 +499,7 @@ const PROMS = [URB.pc, URB.pp];   // los paseos marítimos: Nou d'Octubre en Can
   const light = (x, z, c, y = 3) => { const t = new T.Mesh(new T.CylinderGeometry(0.7, 1, 6, 14), MAT(c, 0.5)); t.position.set(x, y + 3, z); t.castShadow = true; world.add(t); const l = new T.Mesh(new T.CylinderGeometry(0.5, 0.5, 1.1, 10), MAT(0xffffff, 0.3, 0, { emissive: c, emissiveIntensity: 0.8 })); l.position.set(x, y + 6.6, z); world.add(l); };
   light(-413, -275, 0xc7302c); light(-386, -134, 0x2e8b45, 1.8);
 
-  // ---- el Faro de Canet
-  {
-    const g = new T.Group(); g.position.set(-557, groundH(-557, 345), 345); world.add(g); const st = MAT(0xe9e2d2, 0.85), dk = MAT(0x4a5a63, 0.4, 0.5);
-    box(14, 6, 14, st, 0, 3, 0, g); const tw = new T.Mesh(new T.CylinderGeometry(2.1, 3, 24, 8), st); tw.position.y = 17; g.add(tw); const ba = new T.Mesh(new T.CylinderGeometry(3, 2.2, 1, 16), st); ba.position.y = 29.3; g.add(ba);
-    const lt = new T.Mesh(new T.CylinderGeometry(1.4, 1.4, 2.6, 12), MAT(0xbfe0ea, 0.05, 0.3)); lt.position.y = 31.1; g.add(lt); const cu = new T.Mesh(new T.SphereGeometry(1.6, 16, 8, 0, TAU, 0, Math.PI / 2), dk); cu.position.y = 32.4; g.add(cu); rod(V3(0, 33.5, 0), V3(0, 36, 0), 0.05, dk, g);
-  }
+  FARO.pon();   // el Faro de Canet (faro.js)
 
   // ---- el Pantalán, mezcla del viejo y el de hoy (lo pidió el usuario): los pilares viejos de tres en tres con su viga, falta alguno,
   //      trozos de tablero a mitad y la plataforma del final, separada en el mar
@@ -560,9 +547,6 @@ const PROMS = [URB.pc, URB.pp];   // los paseos marítimos: Nou d'Octubre en Can
     halo.onBeforeRender = (r, sc, cam) => { const t = Date.now() / 1000 % 10, on = t < 3 && t % 1 < 0.45 ? Math.sin(Math.PI * (t % 1) / 0.45) : 0, d = Math.min(cam.position.distanceTo(tipW), 2500); halo.material.opacity = on; lamp.material.emissiveIntensity = 0.4 + 3 * on; halo.scale.setScalar(2.5 + d * 0.03); };
     g.updateMatrixWorld(true); const tipW = halo.getWorldPosition(V3());
     inst(new T.CylinderGeometry(1, 1, 1, 10), pile, piles, g, true);
-    // el paseo nuevo hasta el arranque: barandilla del lado de la playa
-    const rail = []; for (const q of along([[1693, 135], [1826, -228]], 2.5, -11)) rail.push({ x: q.x, y: groundH(q.x, q.z), z: q.z, ry: -q.a });
-    inst(mergeParts([[new T.BoxGeometry(0.06, 1.05, 0.06), 0x6a7076, [0, 0.52, 0]], ...[0.35, 0.7, 1.05].map(y => [new T.BoxGeometry(2.5, 0.05, 0.05), 0x8a9096, [0, y, 0]])]), MAT(0xffffff, 0.5, 0.5, { vertexColors: true }), rail);
   }
 
   // ---- el puerto comercial: grúas y contenedores del muelle sur y los tanques de gas. Los barcos y las grúas que se manejan, en muelle.js y gruas.js

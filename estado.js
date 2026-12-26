@@ -96,13 +96,16 @@ function zoneName(x, z) {
   if (off > 1500 || x < -3600 || x > 3000) return 'MAR ABIERTO';
   if (off > 560) return 'EN MEDIO DE LA BAHÍA';
   if (enCampo(x, z, 5)) return 'CAMPO DE FÚTBOL';
+  if (GOLF.dentro(x, z, 2)) return 'MINIGOLF';
   if (TRAZO.libre(x, z, 6)) return 'CIRCUITO DE BUGGYS';
   if (window.__MUE) { const n = MUELLE.zona(x, z); if (n) return n; }
   if (x < -1840) return 'PLAYA DE ALMARDÀ';
   if (x < -790) return on ? 'PASEO MARÍTIMO · CANET' : 'PLAYA DE CANET';
+  if (Math.hypot(x + 426, z + 48) < 45) return 'PLAYA DE PERROS';
   if (x < -330) return 'NÁUTICO · CANET';
   if (x < 345) return 'DESEMBOCADURA DEL PALANCIA';
   if (x < 520) return 'EL ESPIGÓN';
+  if (PASEO.zona(x, z)) return 'PASEO DEL PANTALÁN';
   if (x < 1640) return on ? 'PASEO MARÍTIMO · PUERTO' : 'PLAYA DEL PUERTO';
   if (x < 2350) return 'EL PANTALÁN';
   return 'PUERTO COMERCIAL';

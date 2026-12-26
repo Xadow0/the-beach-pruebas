@@ -11,6 +11,8 @@ const ENG_K = {
   buggy: { fire: [0, 0.375], jit: 0.08, pipe: [[68, 1, 28], [136, 0.75, 40], [240, 0.45, 66], [480, 0.24, 120], [980, 0.09, 230]], mec: 0.14, idle: 1200, max: 6800, gears: null, vol: 0.55, wet: 0, tick: 6 },
   rally: { fire: [0, 0.25, 0.5, 0.75], jit: 0.11, pipe: [[98, 1, 30], [196, 0.75, 42], [350, 0.5, 70], [700, 0.28, 130], [1400, 0.09, 260]], mec: 0.12, idle: 1050, max: 6900, gears: [6, 10, 14.5, 19, 25], vol: 0.52, wet: 0, tick: 8 },
   coche: { fire: [0, 0.25, 0.5, 0.75], jit: 0.05, pipe: [[104, 1, 40], [208, 0.5, 60], [380, 0.24, 95], [760, 0.1, 170]], mec: 0.12, idle: 850, max: 5200, gears: [4.4, 8.2, 12.6, 18, 26], vol: 0.42, wet: 0, tick: 8 },
+  cross: { fire: [0], jit: 0.09, pipe: [[88, 1, 30], [176, 0.85, 42], [352, 0.5, 70], [760, 0.32, 120], [1500, 0.12, 230]], mec: 0.15, idle: 1700, max: 9800,
+    gears: [7, 11, 15, 19, 23], vol: 0.55, wet: 0, tick: 4 },   // un cilindro solo: ronca y sube deprisa
   motoc: { fire: [0, 0.5], jit: 0.07, pipe: [[118, 1, 36], [236, 0.8, 50], [440, 0.45, 84], [900, 0.24, 150], [1700, 0.08, 280]], mec: 0.12, idle: 1250, max: 9200, gears: [8, 13, 18, 23, 28], vol: 0.5, wet: 0, tick: 6 },
   ciclo: { fire: [0, 0.5], jit: 0.16, pipe: [[190, 1, 60], [390, 0.8, 84], [820, 0.5, 140], [1650, 0.2, 260]], mec: 0.1, idle: 1700, max: 6400, gears: null, vol: 0.36, wet: 0, tick: 4 },
   mini: { fire: [0, 0.5], jit: 0.13, pipe: [[230, 1, 60], [470, 0.85, 90], [980, 0.5, 150], [1900, 0.24, 280]], mec: 0.1, idle: 2300, max: 10500, gears: null, vol: 0.36, wet: 0, tick: 4 },
@@ -72,7 +74,7 @@ function sfxJeep(dt = 1 / 60) {
   if (!SFX.ctx) return; const M = MOTORES, t = SFX.ctx.currentTime, dr = WK.ph === 'drive'; if (!M.yo) { M.yo = new Motor(); M.otro = new Motor();
     const h = SFX.ctx.createBiquadFilter(); h.type = 'highpass'; h.frequency.value = 260; const o = M.otro.p || M.otro.g; o.disconnect(); o.connect(h); h.connect(SFX.master); }   // el motor de otro, sin graves: de lejos sonaba a zumbido
   if (dr && !M.dr) { engBufs(engKind(CAR.K)); if (CAR.K.eng !== 'patin') sfxStart(engKind(CAR.K)); } M.dr = dr;
-  if (dr && t > (M.on || 0) - 0.12) { const c = groundC(CAR.x, CAR.z), hd = c === G_.TOWN || c === G_.QUAY || URB.cls(CAR.x, CAR.z) > 0; M.yo.fin = undefined; M.yo.go(engKind(CAR.K), CAR.v + (CAR.dz || 0) * 4.5 * (CAR.gas || 0), CAR.K.vm[CAR.K.ski ? 0 : hd ? 0 : 2] || 15, CAR.gas || 0, hd, !CAR.onT, dt, 1, 0); } else M.yo.off();
+  if (dr && t > (M.on || 0) - 0.12) { const c = groundC(CAR.x, CAR.z), hd = c === G_.TOWN || c === G_.QUAY || URB.cls(CAR.x, CAR.z) > 0; M.yo.fin = undefined; M.yo.go(engKind(CAR.K), CAR.v + ((CAR.dz || 0) * 4.5 + (CAR.K.cross && MOTOX.volando(CAR) ? 5 : 0)) * (CAR.gas || 0), CAR.K.vm[CAR.K.ski ? 0 : hd ? 0 : 2] || 15, CAR.gas || 0, hd, !CAR.onT, dt, 1, 0); } else M.yo.off();
   // el más cercano de los demás: la patrulla o un amigo
   let b = null, bd = 22; const add = (K, x, z, v, gas) => { const d = Math.hypot(x - camera.position.x, z - camera.position.z); if (d < bd) { bd = d; b = { K, x, z, v, gas, d }; } };
   for (const u of UNITS) for (const c of u.cars) if (!(dr && c === CAR) && !u.hid && polOcc(c)) add(c.K, c.x, c.z, c.v, u.v > 0.5 ? 0.45 : 0);
