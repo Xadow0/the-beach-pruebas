@@ -7,8 +7,8 @@
 //  - A quien tumbas, los socorristas van y lo levantan. Si eres socorrista, lo curas tú; si eres policía, detienes.
 //  En la sala: st.vd (vida), st.ob (lo que llevas en la mano) y los avisos de TR.manda: 'c' golpe, 'a' atropello, 'd' detención, 's' y 'h' curas
 // =====================================================================================
-const RPOLIS = { bruno: ['Bruno', { look: 0, cara: 'pol1' }], dani: ['Dani', { look: 1, cara: 'leo' }], ivan: ['Iván', { look: 2, cara: 'pol3' }], oscar: ['Óscar', { look: 3, cara: 'soc' }] };
-const poliViste = p => { const f = CTL.viste({ ...p, tipo: { w: 1, h: 1, b: 0 } }); if (!f) return null; scene.remove(f.inn, f.label); return f.h; };
+const RPOLIS = { bruno: ['Bruno', { look: 0, cara: 'pol1' }], dani: ['Dani', { look: 1, cara: 'leo' }], ivan: ['Iván', { look: 2, cara: 'pol3' }], oscar: ['Óscar', { look: 3, cara: 'soc' }], vera: ['Vera', { look: 0, chica: 1 }] };
+const poliViste = p => { const base = p.chica && CHICAS.agente(); if (p.chica && !base) return null; const f = CTL.viste({ ...p, base, tipo: { w: 1, h: 1, b: p.chica ? -1 : 0 } }); if (!f) return null; scene.remove(f.inn, f.label); return f.h; };
 const VID = (() => {
   const V = { v: 100, k: 0, cae: 0, m: 0, inm: 0, tor: null, ag: 0, cu: null, pr: false, prT: 0, inv: [], mano: 0, sir: false, sal: 0, fx: 0, fa: 0, solto: {} }, el = id => document.getElementById(id), r2 = v => Math.round(v * 100) / 100;
   const X1 = V3(), X2 = V3(), X3 = V3(), Q1 = new T.Quaternion(), Q2 = new T.Quaternion(), M1 = new T.Matrix4(), S1 = V3(), dR = (x, z) => Math.hypot(R.x - x, R.z - z), sel = l => l[Math.random() * l.length | 0];
@@ -194,7 +194,7 @@ const VID = (() => {
   const busca = (x, z) => [...TR.CUERPO, ...TR.ECH, ...PEL.VIVO].find(f => f && (f.w || f.est) && Math.hypot(f.x - x, f.z - z) < 3) || GENTE.find(g => Math.abs(g.o.x - x) < 0.2 && Math.abs(g.o.z - z) < 0.2);
   function oye(id, k, a, b, c) {   // avisos de los demás
     if (k === 'a') { const e = busca(a, b); if (e) { if (e.o) TR.recibeG(e, c); tumba(e, c, 6); } } else if (k === 'h') { const e = busca(a, b); if (e) levanta(e); }
-    else if (k === 'd' && a === NET.id) detenido(id); else if (k === 's' && a === NET.id && V.m <= 0) { V.v = 100; V.cae = 0; say('TE HA CURADO ' + SH.nom(id).toUpperCase(), 'clean', 2.2); }
+    else if (k === 'd' && a === NET.id) { if (esPoli(id) && GUARDIA.alcanza(id, 'd', 12, 1)) detenido(id); } else if (k === 's' && a === NET.id && V.m <= 0 && GUARDIA.alcanza(id, 's', 12, 1)) { V.v = 100; V.cae = 0; say('TE HA CURADO ' + SH.nom(id).toUpperCase(), 'clean', 2.2); }
   }
   function mePegan(id, k, a) { dano(dn(k), a); if (R.state === 'ride' || R.state === 'air') fall('¡AL AGUA!'); if (k && V.v > 0) cae(OB[k].d > 40 ? 1.1 : 0, a, 2); say('¡' + NOM(k) + ' DE ' + SH.nom(id).toUpperCase() + '!<small>−' + dn(k) + ' de vida</small>', 'fall', 2); }
 

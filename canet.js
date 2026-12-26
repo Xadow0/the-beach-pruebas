@@ -82,12 +82,14 @@ const CANET = (() => {
   const AUTOS = [];
   FILAS.forEach((f, n) => {
     for (let z = 132, i = 0; z < 172; z += 2.9, i++) {
+      if (n === 0 && (i === 1 || i === 2)) continue;   // las plazas de los cargadores (electrico.js)
       if ((i * 5 + n * 3) % 7 > (IS_MOBILE ? 2 : 4)) continue;
       const x = filaX(f, z), h = f[1] * 0.35 + (i % 3 ? 0 : Math.PI), c = Math.cos(h), s = Math.sin(h);
       if (TRONCO.some(([a, b]) => Math.abs((a - x) * c + (b - z) * s) < 2.5 && Math.abs((b - z) * c - (a - x) * s) < 1.35)) continue;
       AUTOS.push({ k: (i + n) % 3, x, z, h, l: 2.1, w: 0.88, c: (i * 7 + n * 5) % 12 });
     }
   });
+  const salida = (x, z) => x > -1299 && x < -1278.5 && z > 176 && z < 188;   // el hueco del seto por donde salen los coches: en la calle no se aparca delante
   const libre = (x, z) => x > -1262 && x < -1196 && z > 95 && z < 178 && (en(PLAZA, x, z) || Math.abs(x - eje(z)) < 7.6);   // ahí no crece nada
 
   // =====================================================================================
@@ -620,5 +622,5 @@ const CANET = (() => {
     TROZ.length = VID.length = 0;
   }
   // baldosa y carril: los dos materiales del paseo, que calles.js deja aquí para la calle peatonal
-  return { dentro, suyo, libre, siembra, pon, PALMAS, ADELFAS, AUTOS, eje, baldosa: null, carril: null };
+  return { dentro, suyo, libre, salida, siembra, pon, PALMAS, ADELFAS, AUTOS, eje, baldosa: null, carril: null };
 })();
