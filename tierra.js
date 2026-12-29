@@ -41,14 +41,31 @@ function enCampo(x, z, m = 0) {
   return Math.abs(dx * c + dz * s) < SOLAR.l + m && Math.abs(dz * c - dx * s) < SOLAR.w + m;
 }
 function mergeParts(parts) {
-  const G = new Geo(), m = new T.Matrix4(), nm = new T.Matrix3(), v = V3(), q = new T.Quaternion(), col = new T.Color();
+  // se sabe de antemano cuánto ocupa: se escribe directamente en su sitio, sin listas que crecen (era de lo que más tardaba al cargar)
+  const m = new T.Matrix4(), nm = new T.Matrix3(), v = V3(), q = new T.Quaternion(), col = new T.Color();
+  let nv = 0, ni = 0, base = 0, k = 0;
+  for (const [g] of parts) { const n = g.attributes.position.count; nv += n; ni += g.index ? g.index.count : n; }
+  const p = new Float32Array(nv * 3), n = new Float32Array(nv * 3), u = new Float32Array(nv * 2), c3 = new Float32Array(nv * 3);
+  const ix = new (nv > 65535 ? Uint32Array : Uint16Array)(ni);
   for (const [g, c, pos = [0, 0, 0], rot = [0, 0, 0], sc = [1, 1, 1]] of parts) {
     m.compose(V3(...pos), q.setFromEuler(new T.Euler(...rot)), V3(...sc)); nm.getNormalMatrix(m); col.set(c);
-    const P = g.attributes.position, N = g.attributes.normal, U0 = g.attributes.uv, base = G.p.length / 3;
-    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m); const x = v.x, y = v.y, z = v.z; v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); G.v(x, y, z, v.x, v.y, v.z, U0 ? U0.getX(i) : 0, U0 ? U0.getY(i) : 0, col.r, col.g, col.b); }
-    if (g.index) for (let i = 0; i < g.index.count; i++) G.i.push(base + g.index.getX(i)); else for (let i = 0; i < P.count; i++) G.i.push(base + i);
+    const P = g.attributes.position, N = g.attributes.normal, U0 = g.attributes.uv, I = g.index;
+    for (let i = 0; i < P.count; i++) {
+      const a = (base + i) * 3, b = (base + i) * 2;
+      v.fromBufferAttribute(P, i).applyMatrix4(m);
+      p[a] = v.x; p[a + 1] = v.y; p[a + 2] = v.z;   // a mano: toArray, con tantos puntos, tarda más de un segundo
+      v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize();
+      n[a] = v.x; n[a + 1] = v.y; n[a + 2] = v.z;
+      if (U0) { u[b] = U0.getX(i); u[b + 1] = U0.getY(i); }
+      c3[a] = col.r; c3[a + 1] = col.g; c3[a + 2] = col.b;
+    }
+    if (I) for (let i = 0; i < I.count; i++) ix[k++] = base + I.getX(i); else for (let i = 0; i < P.count; i++) ix[k++] = base + i;
+    base += P.count;
   }
-  return G.build();
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('normal', new T.BufferAttribute(n, 3));
+  g.setAttribute('uv', new T.BufferAttribute(u, 2)); g.setAttribute('color', new T.BufferAttribute(c3, 3)); g.setIndex(new T.BufferAttribute(ix, 1));
+  return g;
 }
 const Obj = new T.Object3D();
 // malla repetida: list = [{x, y, z, ry, rx, rz, s | sx, sy, sz, c}]
@@ -220,17 +237,17 @@ function landMat(map) {
   const mats = { bajoF: MAT(0xffffff, 0.8, 0, { map: FINCA.bajos(), vertexColors: true }), teja: MAT(0xffffff, 0.9, 0, { map: tejaT, vertexColors: true }), bajo: MAT(0xffffff, 0.7, 0, { map: shopTex, vertexColors: true }), liso: MAT(0xffffff, 0.9, 0, { vertexColors: true }), vidrio: MAT(0xffffff, 0.12, 0.1, { vertexColors: true, side: T.DoubleSide }) };
   const groups = new Map(), grp = (k, t) => { const id = k + '|' + t; let g = groups.get(id); if (!g) groups.set(id, g = new Geo()); return g; };
   const tileOf = x => clamp(Math.floor((x - TERR.x0) / TILE), 0, 4), hex = c => { const k = new T.Color(c); return [k.r, k.g, k.b]; };
-  const kinds = ['crema', 'ocre', 'salmon', 'blanco', 'gris', 'ladrillo', 'ladrillo'], B = TERR.B, WHITE = [0.9, 0.89, 0.86];
+  const kinds = ['crema', 'ocre', 'salmon', 'blanco', 'gris', 'ladrillo', 'ladrillo'], B = CASAS.B, WHITE = [0.9, 0.89, 0.86];
   const face = (g, p, r, ya, yb, nx, nz, c) => { const s = g.p.length / 3; g.v(r[0], ya, r[1], nx, 0, nz, 0, 0, ...c); g.v(p[0], ya, p[1], nx, 0, nz, 0, 0, ...c); g.v(p[0], yb, p[1], nx, 0, nz, 0, 0, ...c); g.v(r[0], yb, r[1], nx, 0, nz, 0, 0, ...c); g.quad(s, s + 1, s + 2, s + 3); };
-  let bi = -1; const TV = URB.i16(URB.D.tej.v), TI = URB.u32(URB.D.tej.i), street = (x, z, nx, nz) => { for (let k = 2; k < 11; k += 2) { const c = URB.cls(x + nx * k, z + nz * k); if (c === 1 || c === 2) return true; } return false; };
+  let bi = -1; const { TV, TI } = CASAS, street = (x, z, nx, nz) => { for (let k = 2; k < 11; k += 2) { const c = URB.cls(x + nx * k, z + nz * k); if (c === 1 || c === 2) return true; } return false; };
   const RAIL = [null, [0.66, 0.2, 0.15], [0.95, 0.94, 0.91], [0.8, 0.62, 0.45], null, [0.9, 0.87, 0.8]], AWN = [[0.1, 0.42, 0.27], [0.12, 0.45, 0.3], [0.15, 0.3, 0.5], [0.85, 0.8, 0.68], [0.7, 0.32, 0.15]];
   for (let q = 0; q < B.length;) {
     bi++; const n = B[q++], ESQ = bi === 236 || bi === 237, fl = ESQ ? bi === 236 ? 8 : 7 : B[q] & 255, sd = (B[q++] >> 8) & 63, P = []; for (let i = 0; i < n; i++) P.push([B[q++] / 10, B[q++] / 10]);
     if (bi === PLAZAS.FALSO) continue;
     let ax = 0, zc = 0; for (const [x, z] of P) { ax += x / n; zc += z / n; }
-    if (CANET.suyo(ax, zc)) continue;   // los de la plaza de Canet, en canet.js
+    if (CANET.suyo(ax, zc) || CENTRO.suyo(ax, zc)) continue;   // los de la plaza de Canet, en canet.js
     const nave = sd === 39 && ax > 1500, t = tileOf(ax), y0 = Math.max(0.4, groundH(ax, zc)) - 0.5, seaD = zc - Math.min(shoreZ(ax), 300);
-    const AV = AVENIDA.FIN[bi], sh = AV && AV.sh, kind = AV && !(FLOJO && /lad[CO]|kios/.test(AV.kind)) ? AV.kind : ESQ ? 'rosa' : nave ? 'nave' : fl >= 11 ? 'torre' : fl <= 2 ? 'villa' : kinds[sd % (ax < -400 ? 7 : 6)], tej = URB.roof.get(bi), hb = fl >= 4 && !nave && (ax > 300 || zc < 135) ? 4.2 : 0, hf = nave ? 9 : fl * 3.05, top = y0 + 0.5 + hb + (hb ? (fl - 1) * 3.05 : hf);
+    const AV = AVENIDA.FIN[bi], sh = AV && AV.sh, kind = AV && !(FLOJO && /lad[CO]|kios/.test(AV.kind)) ? AV.kind : ESQ ? 'rosa' : nave ? 'nave' : fl >= 11 ? 'torre' : fl <= 2 ? 'villa' : kinds[sd % (ax < -400 ? 7 : 6)], tej = URB.roof.get(bi), hb = fl >= 4 && !nave && !(AV && AV.sinBajos) && (ax > 300 || zc < 135) ? 4.2 : 0, hf = nave ? 9 : fl * 3.05, top = y0 + 0.5 + hb + (hb ? (fl - 1) * 3.05 : hf);
     const k0 = 0.74 + (sd % 9) * 0.02, warm = 1 - ((sd >> 2) % 5) * 0.012, G = grp(kind, t), Gb = hb ? grp(kind === 'finca' ? 'bajoF' : 'bajo', t) : null, GL = grp('liso', t), floors = hb ? fl - 1 : fl;
     const wc = hex(FAC[kind][0]), clear = kind === 'ocre' || kind === 'torre';
     for (let i = 0; i < n; i++) {
@@ -318,7 +335,9 @@ const PROMS = [URB.pc, URB.pp];   // los paseos marítimos: Nou d'Octubre en Can
     if (IS_MOBILE && (i / 3) % 5 > 2) continue; { const c = URB.cls(Q[i] / 4, Q[i + 1] / 4); if (c === 1 || c === 4 || c === 2 && Q[i + 2] >> 8) continue; const x = Q[i] / 4, z = Q[i + 1] / 4, r = (Q[i + 2] & 255) / 20 * 1.15 + 0.3; if (x > -420 && x < 345 && [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r], [r * 0.7, -r * 0.7], [-r * 0.7, -r * 0.7]].some(([a, b]) => URB.cls(x + a, z + b) === 7)) continue; }   // la pista, despejada
     if (AVENIDA.libre(Q[i] / 4, Q[i + 1] / 4) || CANET.libre(Q[i] / 4, Q[i + 1] / 4)) continue;
     if (enPaseo(Q[i] / 4, Q[i + 1] / 4)) continue;
+    if (Q[i] < -1680 && groundC(Q[i] / 4, Q[i + 1] / 4) === G_.BUILD) continue;   // en Canet, ninguno sale de un tejado
     if (enCampo(Q[i] / 4, Q[i + 1] / 4, 5 + (Q[i + 2] & 255) / 20)) continue;
+    if (CLUB.campo(Q[i] / 4, Q[i + 1] / 4)) continue;   // ni en el césped del Náutico
     if (TRAZO.libre(Q[i] / 4, Q[i + 1] / 4, 5 + (Q[i + 2] & 255) / 16)) continue;   // ni en el circuito de buggys
     const x = Q[i] / 4, z = Q[i + 1] / 4, r = (Q[i + 2] & 255) / 20, bush = Q[i + 2] >> 8, y = groundH(x, z), k = (i * 7 % 13) / 13;
     if (bush) bushes.push({ x, y: y + r * 0.35, z, ry: k * 6, sx: r * 1.25, sy: r * (0.7 + 0.3 * k), sz: r * 1.25, c: greens[(i / 3) % 5] });
@@ -344,7 +363,7 @@ const PROMS = [URB.pc, URB.pp];   // los paseos marítimos: Nou d'Octubre en Can
     }
     return G.build();
   })();
-  const HG = buildCalles(); instChunks(canopy(IS_MOBILE ? 5 : 8, 0.8), leafM, HG); instChunks(canopy(IS_MOBILE ? 7 : 10, 1), leafM, AVENIDA.pon(), true);   // calles, paseos, tapias, coches… (calles.js) y el seto del paseo
+  const HG = buildCalles(); instChunks(canopy(IS_MOBILE ? 5 : 8, 0.8), leafM, HG); instChunks(canopy(IS_MOBILE ? 7 : 10, 1), leafM, [...AVENIDA.pon(), ...CENTRO.SETOS], true);   // calles, paseos, tapias, coches… (calles.js) y el seto del paseo
   const palms = []; for (const [P, off, st] of [[PROMS[1], 8, 11], [PROMS[1], 13, 11]]) for (const q of along(P, st, off)) if (URB.cls(q.x, q.z) === 2 && groundC(q.x, q.z) !== G_.BUILD && !nearAcc(q.x, q.z, 1.6) && Math.hypot(q.x - 601, q.z - 247.6) > 12 && !OBST.some(o => Math.hypot(o[0] - q.x, o[1] - q.z) < o[2] + 0.9)) palms.push({ ...q, wash: (Math.abs(q.x) * 7 | 0) % 5 === 0 });
   for (const q of along([[-690, -14], [-440, -8]], 12)) if (![[0, 0], [1.6, 0], [-1.6, 0]].some(([a, b]) => URB.cls(q.x + a, q.z + b) === 1)) palms.push({ ...q, wash: true });
   for (const [x, z] of [[-1333, 21], [-1335.6, 17.5], [-1338, 21.6], [-1339.4, 16.4], [-1342, 19.5], [-1336.8, 12.8], [-1341.6, 13.6]]) palms.push({ x, z, wash: true });   // el grupo de palmeras altas del Racó de Mar
@@ -352,6 +371,7 @@ const PROMS = [URB.pc, URB.pp];   // los paseos marítimos: Nou d'Octubre en Can
   for (const [x, z] of [[1214.3, 529.2], [1213.9, 531.3], [1549, 341], [1555, 335.5], [1562, 333], [1551, 332]]) palms.push({ x, z, wash: false });   // la rotonda del control y el parking de la travesía
   CANET.siembra();
   for (const q of [...CANET.PALMAS, ...GOLFD.PALMAS]) palms.push({ ...q, wash: false });
+  palms.push(...CENTRO.PALMAS);
   const pt = [], pc = [];
   for (const q of palms) { const k = Math.abs((q.x * 13.7) % 1), h = q.h || (q.wash ? 9 + 5 * k : 5 + 3 * k), g = q.baja ? 0.2 : q.fina ? 0.16 : q.wash ? 0.19 : q.h ? 0.26 : 0.32, y = groundH(q.x, q.z); pt.push({ x: q.x, y: y - 0.1, z: q.z, sx: g, sy: h, sz: g, rz: 0.05 * (k - 0.5) }); pc.push({ x: q.x, y: y + h - 0.1, z: q.z, ry: k * 6, s: q.s || (q.wash ? 0.62 : 1.05) }); OBST.push([q.x, q.z, 0.55]); }
   const barkT = canvasTex(64, 256, (c, w, h) => { c.fillStyle = '#8a745a'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 9) { c.fillStyle = y % 2 ? '#6d5a44' : '#9c866a'; for (let x = -8; x < w; x += 16) { c.beginPath(); c.moveTo(x + (y % 18 ? 8 : 0), y); c.lineTo(x + 8 + (y % 18 ? 8 : 0), y + 8); c.lineTo(x + 16 + (y % 18 ? 8 : 0), y); c.fill(); } } }, { repeat: true }); barkT.repeat.set(2, 5);
@@ -491,6 +511,7 @@ const PROMS = [URB.pc, URB.pp];   // los paseos marítimos: Nou d'Octubre en Can
   for (const [P, w, h, dens] of RL) for (const q of along(P, 1)) for (let k = 0; k < dens * (IS_MOBILE ? 0.35 : 0.62); k++) {
     const o = rnd(-1, 1), x = q.x - Math.sin(q.a) * o * w * 1.02, z = q.z + Math.cos(q.a) * o * w * 1.02, y = h * (1 - Math.abs(o) ** 1.6) - 0.95 + rnd(-0.35, 0.25), s = rnd(0.8, 1.75);
     if (PASEO.dentro(x, z) && PASEO.de(x, z)[1] > -9.5) continue;
+    if (CLUB.dentro(x, z, 0.4)) continue;   // el espaldón del dique las para
     rocks.push({ x, y, z, rx: rnd(0, 6), ry: rnd(0, 6), rz: rnd(0, 6), sx: s * rnd(0.8, 1.35), sy: s, sz: s * rnd(0.8, 1.3), c: tones[(rnd() * 4) | 0] });
   }
   for (const [x, z] of [[-143, -239], [-128, -276]]) for (let k = 0; k < 14; k++) void ({ x: x + rnd(-4, 4), y: rnd(-0.6, 0.35), z: z + rnd(-4, 4), rx: rnd(0, 6), ry: rnd(0, 6), s: rnd(0.9, 1.8), c: tones[3] });   // las rocas sueltas frente a la bocana
@@ -549,6 +570,7 @@ const PROMS = [URB.pc, URB.pp];   // los paseos marítimos: Nou d'Octubre en Can
     halo.position.set(WX, HY + 0.3, LZ); g.add(halo);
     halo.onBeforeRender = (r, sc, cam) => { const t = Date.now() / 1000 % 10, on = t < 3 && t % 1 < 0.45 ? Math.sin(Math.PI * (t % 1) / 0.45) : 0, d = Math.min(cam.position.distanceTo(tipW), 2500); halo.material.opacity = on; lamp.material.emissiveIntensity = 0.4 + 3 * on; halo.scale.setScalar(2.5 + d * 0.03); };
     g.updateMatrixWorld(true); const tipW = halo.getWorldPosition(V3());
+    PIER.pies = piles.map(q => { const e = V3(0, 1, 0).applyEuler(new T.Euler(q.rx, q.ry, q.rz)); return [-q.z, q.x - e.x * q.y / e.y]; });   // [u, v] a flor de agua, para pasar entre ellos (estado.js)
     PIER.piles = piles;   // por debajo del agua los sigue apnea.js
     inst(new T.CylinderGeometry(1, 1, 1, 10), pile, piles, g, true);
   }

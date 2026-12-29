@@ -10,7 +10,7 @@ T.ColorManagement.enabled = true;   // vendor.js lo apaga para el juego de surf;
 const $ = id => document.getElementById(id);
 // versión: si el móvil tiene guardado un index.html viejo (de otra versión que juego.js), se recarga sin caché
 // (como mucho dos veces seguidas, para no entrar en bucle si la web aún no se ha actualizado)
-const KITE_VER = '152-pmy52rs4d';
+const KITE_VER = '166-pmy8xy9no';
 (() => {
   const m = document.querySelector('meta[name="kite-ver"]');
   try {
@@ -152,6 +152,27 @@ function canvasTex(w, h, draw, opt = {}) {
   if (opt.repeat) { t.wrapS = t.wrapT = T.RepeatWrapping; }
   return t;
 }
+// grano de los suelos pintados: n motas blancas o negras, de lado l o entre l y l + v, con opacidad de 0 a «a», en un lienzo de W.
+// Los colores se preparan una vez: hacer el texto de cada mota era más de un segundo de espera en el móvil antes de poder jugar
+function motas(c, n, a, W = 512, l = 1, v = 3) {
+  const TONOS = 24;
+  for (let k = 0; k < TONOS * 2; k++) {
+    c.fillStyle = `rgba(${k % 2 ? '255,255,255' : '0,0,0'},${(((k >> 1) + 0.5) / TONOS * a).toFixed(4)})`;
+    for (let i = k; i < n; i += TONOS * 2) {
+      const s = l + Math.random() * v;
+      c.fillRect(Math.random() * W, Math.random() * W, s, s);
+    }
+  }
+}
+// ¿cae el punto dentro del contorno P = [[x, z]…]? Sin crear nada: al cargar se llama cientos de miles de veces
+function enContorno(P, x, z) {
+  let d = false;
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+    const p = P[i], q = P[j], b = p[1], e = q[1];
+    if ((b > z) !== (e > z) && x < (q[0] - p[0]) * (z - b) / (e - b) + p[0]) d = !d;
+  }
+  return d;
+}
 // ruido periódico (se repite sin costuras) para las ondas finas del agua
 function makeNoiseTextures(N = 256) {
   const g = 32, grid = new Float32Array(g * g).map(() => rnd());
@@ -212,7 +233,7 @@ const MAR = { x0: -748, z0: -266, W: 600, D: 480, H: 2.26, P: 0.78, g: null, pon
   // [punta, arranque en el muelle, ancho]
   MAR.pont = [...TERR.p.map(P => [P[0], P[P.length - 1], 2.2]), [...MAR.dock, 2.4]];
   for (const x of [-642, -631, -610, -599, -588]) { const z = -218.5 - (x + 642) * 0.1385; MAR.pont.push([[x + 1.2, z + 9], [x, z - 0.6], 1.2]); }   // los dedos cortos del dique
-  const g = MAR.g = new Uint8Array(MAR.W * MAR.D), inP = (P, x, z) => { let r = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [a, b] = P[i], [c, d] = P[j]; if ((b > z) !== (d > z) && x < (c - a) * (z - b) / (d - b) + a) r = !r; } return r; };
+  const g = MAR.g = new Uint8Array(MAR.W * MAR.D), inP = enContorno;
   const cq = cajaDe(q), cs = SILES.s.map(P => [P, cajaDe(P)]);
   for (let j = 0; j < MAR.D; j++) for (let i = 0; i < MAR.W; i++) {
     const x = MAR.x0 + (i + 0.5) / 2, z = MAR.z0 + (j + 0.5) / 2;
@@ -246,6 +267,18 @@ MAR.plat = [[TERR.p.length + 3, 0.6, 3.2, 4, 'g', 10.45], [TERR.p.length + 4, 0.
   for (const [x0, x1, y0, y1] of r) MAR.stamp(...W((x0 + x1) / 2, (y0 + y1) / 2), E[0], E[1], x1 - x0, y1 - y0, 3);
   const b = Array.from({ length: n }, (_, j) => { const c = c0 + 2.3 * j, [x, z] = W(c, a2 - 1.95); return { x, z, h, pie: W(c, a1 - 0.65), out: W(c, a2 + 6) }; }), [cx, cz] = W((e0 + e1) / 2, (a0 + a2) / 2); return { O, E, D, r, b, k, cx, cz, e0, e1, a0, a2 };
 });
+// la rampa de botar barcas, al final del dique: baja del muelle al agua. Lo que queda por encima del agua cuenta como muelle
+MAR.ra = (() => {
+  const a = SILES.q[19], b = SILES.q[20], L = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], n = [-t[1], t[0]];
+  const w = 5.8, s = 3.5, l = 9.6, o = [a[0] + t[0] * s, a[1] + t[1] * s], P = d => 2.26 - 0.24 * Math.max(0, d);   // n: hacia el agua
+  MAR.stamp(o[0] + n[0] * l / 2, o[1] + n[1] * l / 2, n[0], n[1], l, w, 2);
+  return { o, n, t, w, l, y: P };
+})();
+MAR.ram = (x, z) => {
+  if (x < -492 || x > -473 || z < -252 || z > -230) return MAR.H;
+  const R_ = MAR.ra, d = (x - R_.o[0]) * R_.n[0] + (z - R_.o[1]) * R_.n[1];
+  return d > 0 ? R_.y(d) : MAR.H;
+};
 function platEn(x, z) { for (const G of MAR.plat) { const dx = x - G.O[0], dz = z - G.O[1], e = dx * G.E[0] + dz * G.E[1], a = dx * G.D[0] + dz * G.D[1]; if (e > G.e0 - 0.1 && e < G.e1 + 0.3 && a > G.a0 - 0.3 && a < G.a2 + 0.3) return true; } return false; }
 function marAt(x, z) { const i = Math.floor((x - MAR.x0) * 2), j = Math.floor((z - MAR.z0) * 2); return i < 0 || j < 0 || i >= MAR.W || j >= MAR.D ? 0 : MAR.g[j * MAR.W + i]; }
 function marPont(x, z) {   // la altura del pantalán: baja del muelle por la pasarela, en 6 m
@@ -254,7 +287,7 @@ function marPont(x, z) {   // la altura del pantalán: baja del muelle por la pa
 }
 // altura del suelo (negativa bajo el agua) y tipo de suelo en un punto
 function groundH(x, z) {
-  { const m = marAt(x, z); if (m) return m === 2 ? MAR.H : m === 3 ? marPont(x, z) : -3; }
+  { const m = marAt(x, z); if (m) return m === 2 ? MAR.ram(x, z) : m === 3 ? marPont(x, z) : -3; }
   const u = (x - TERR.x0) / 4, v = (z - TERR.z0) / 4, i = Math.floor(u), j = Math.floor(v);
   if (i < 0 || j < 0 || i >= TERR.NX - 1 || j >= TERR.NZ - 1) return z < TERR.z0 && x > TERR.x0 && x < TERR.x1 ? -3 : inFar(x, z) ? 2.2 : -3;
   const f = u - i, g = v - j, H = TERR.H, k = j * TERR.NX + i;

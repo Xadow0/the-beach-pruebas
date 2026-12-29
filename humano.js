@@ -154,7 +154,7 @@ const loader = new T.GLTFLoader();
 const LOADP = {};
 function loadProgress() {
   let a = 0, b = 0; for (const k in LOADP) { a += Math.min(LOADP[k][0], LOADP[k][1]); b += LOADP[k][1]; }
-  window.AVANCE.glb = a / Math.max(b, 6.5e6);   // los dos grandes aún pueden no haber empezado: sin esto, con el pequeño ya decía 100 %
+  window.AVANCE.glb = a / Math.max(b, 3.2e6);   // los dos grandes aún pueden no haber empezado: sin esto, con el pequeño ya decía 100 %
   window.AVANCE.pinta();
 }
 // en los móviles justos, los dibujos de los personajes y las barcas, a la mitad
@@ -162,17 +162,23 @@ function encoge(o) {
   const F = new Set();
   o.traverse(q => {
     for (const m of [].concat(q.material || [])) for (const k in m) {
-      const t = m[k], i = t && t.isTexture && t.image, w = i && i.width, A = (w || 0) * ((i && i.height) || 0);
-      if (A <= 262144 || i.data || F.has(t.source)) continue;
+      const t = m[k];
+      if (!t || !t.isTexture || F.has(t.source)) continue;
       F.add(t.source);
-      const c = document.createElement('canvas'), e = Math.sqrt(262144 / A);
-      c.width = Math.round(w * e);
-      c.height = Math.round(i.height * e);
-      c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
-      t.source.data = c;
-      if (i.close) i.close();
+      encogeDibujo(t);
     }
   });
+}
+function encogeDibujo(t) {
+  const tope = FLOJO > 1 ? 65536 : 262144, i = t.image, A = i ? (i.width || 0) * (i.height || 0) : 0;
+  if (A <= tope || i.data) return;
+  const c = document.createElement('canvas'), e = Math.sqrt(tope / A);
+  c.width = Math.round(i.width * e);
+  c.height = Math.round(i.height * e);
+  c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
+  t.source.data = c;
+  t.needsUpdate = true;
+  if (i.close) i.close();
 }
 if (FLOJO) {   // todos los modelos pasan por aquí
   const carga = loader.load.bind(loader);
@@ -264,8 +270,11 @@ function poseHuman(h, j) {
   relQuat(b.Hips, hq.r); hv.m.makeBasis(hv.X, hv.Y, hv.Z); hq.a.setFromRotationMatrix(hv.m); setBoneRelQuat(b.Hips, hq.a.multiply(hq.r));
   aimBone(b.Spine, b.Neck, sh);
   aimBone(b.Neck, b.Head, j.hd);
+  const an = j.an && j.an.k > 0 ? j.an : null;   // el tronco y los brazos de los movimientos grabados (mejoras/pasos.js)
+  if (an) an.torso(h, j);
   aimBone(b.LeftArm, b.LeftForeArm, j['e' + L]); aimBone(b.LeftForeArm, b.LeftHand, j['a' + L]);
   aimBone(b.RightArm, b.RightForeArm, j['e' + R]); aimBone(b.RightForeArm, b.RightHand, j['a' + R]);
+  if (an) { an.brazos(h, j, L, R); an.k = 0; }
   aimBone(b.LeftUpLeg, b.LeftLeg, j['k' + L]); aimBone(b.LeftLeg, b.LeftFoot, j['f' + L]);
   aimBone(b.RightUpLeg, b.RightLeg, j['k' + R]); aimBone(b.RightLeg, b.RightFoot, j['f' + R]);
   aimBone(b.LeftFoot, b.LeftToeBase, j['toe' + L]); aimBone(b.RightFoot, b.RightToeBase, j['toe' + R]);

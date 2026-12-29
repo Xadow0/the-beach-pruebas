@@ -19,13 +19,14 @@ const GUARDIA = (() => {
     no: n, pd: n, pk: n, ps: n, p: n, sc: n, x: p, y: p, z: p, vx: n, vy: n, vz: n, t: n, yw: n, sf: n, tk: n, ai: n, pw: n, v: n, c: n, s: n, hid: n, vd: n, ob: n, cj: n,
     q: lista(4), k: sitio(3), kq: lista(4), wl: sitio(3), wq: lista(4), b: sitio(7), g: sitio(7), wk: lista(7), j: lista(12, { 0: p, 1: p, 2: p }),
     rc: { w: s, kn: n, o: n, t: n },
-    cs: lista(0, {}, lista(5, { 3: p, 4: p })), pa: lista(2, { 0: s }), rg: lista(0), vq: lista(2), mx: lista(2), sw: lista(2), kj: lista(7, { 1: p, 2: p }), sk: lista(10), ba: lista(4),
+    ca: lista(0, {}, lista(7, { 4: p, 5: p })),
+    cs: lista(0, {}, lista(5, { 3: p, 4: p })), pa: lista(2, { 0: s }), rg: lista(0), vq: lista(2), mx: lista(2), sw: lista(2), mt: lista(2), kj: lista(7, { 1: p, 2: p }), sk: lista(10), ba: lista(4),
     tw: lista(6, { 1: p, 2: p, 6: p, 7: p, 8: p, 18: s }, n, v => v[0] !== 2 || v.length > 12), tb: lista(3, { 3: p, 4: p }),
     pe: lista(8, { 2: p, 3: p, 8: x }), bu: lista(11, { 3: p, 4: p, 5: p }), vl: lista(2, { 1: p, 2: p }, n, v => v[0] === 2 || v.length > 6),
     pc: lista(3, { 1: lista(0, {}, en(3)), 2: lista(0, {}, en(4)) }), ct: lista(4, { 2: lista(0, {}, en(3)), 3: lista(0, {}, en(4)) }),
     vi: lista(7, { 0: p, 1: p, 7: p, 8: p }),
     tv: lista(0, {}, lista(2, { 1: s, 2: x }, x)), iv: lista(0, {}, lista(3, { 1: s, 2: s, 3: x })), eq: lista(2, { 0: s }),
-    bg: lista(4, { 4: s }), fu: lista(8), fj: lista(20), gb: lista(1), hb: lista(1), gr: lista(6), hr: lista(6), gv: lista(4), hv: lista(4), cr: lista(5),
+    bg: lista(4, { 4: s }), fu: lista(8), fj: lista(20), gb: lista(1), hb: lista(1), gr: lista(6), hr: lista(6), gv: lista(4), hv: lista(4), cr: lista(5), cz: lista(5),
     gs: lista(1), vg: lista(7), vj: en(6), te: lista(5, { 1: s }), vo: lista(3), mg: lista(4, { 3: 'j' }),
     an: en(2), ap: sitio(6), rm: lista(0, {}, lista(6, { 3: p, 4: p })),
   };
@@ -183,5 +184,27 @@ const GUARDIA = (() => {
     hechos.set(k, t);
     return true;
   }
-  return { FORMA, ficha, texto, numero, pasa, culpa, sale, mal, alcanza, info };
+  // ---- tu sitio, tu rumbo, la cámara y los mandos son siempre números: si uno se rompe, se vuelve al último bueno.
+  // Sin esto, un solo NaN deja la pantalla en negro hasta recargar.
+  const buenos = [], roto = v => typeof v === 'number' && !Number.isFinite(v);
+  let ultimo = null, buceo = false;
+  function firme() {
+    if (!buenos.length) {
+      for (const [o, L] of [[R, 'x y z h v'], [WK, 'cy cp sp'], [CAM.pos, 'x y z'], [CAM.look, 'x y z'], [IN.L, 'x y'], [IN.R, 'x y']]) for (const k of L.split(' ')) buenos.push([o, k]);
+    }
+    if (!buceo && window.__APN) {
+      buceo = true;
+      for (const k of 'x y z h p cy cp vx vy vz k up dn'.split(' ')) buenos.push([APN.on, k]);
+    }
+    if (!buenos.some(([o, k]) => roto(o[k]))) {
+      if (!ultimo) ultimo = [];
+      for (let i = 0; i < buenos.length; i++) ultimo[i] = buenos[i][0][buenos[i][1]];
+      return true;
+    }
+    info.rotos = (info.rotos || 0) + 1;
+    buenos.forEach(([o, k], i) => { if (roto(o[k])) o[k] = o === IN.L || o === IN.R || !ultimo || ultimo[i] === undefined ? 0 : ultimo[i]; });
+    WK.look = null;
+    return false;
+  }
+  return { FORMA, firme, ficha, texto, numero, pasa, culpa, sale, mal, alcanza, info };
 })();

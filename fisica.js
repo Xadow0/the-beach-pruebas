@@ -178,13 +178,16 @@ function updateRider(dt, S) {
   if (hit === 'playa') {
     if (GAME.running && WK.grace === 0) { if (R.state === 'air') land(surf); if (R.state !== 'fallen') { beginBeach(); return; } }
     else if (!GAME.running || H.x * Math.cos(inland(R.x, R.z)) + H.z * Math.sin(inland(R.x, R.z)) > 0) { const a = inland(R.x, R.z); R.x -= Math.cos(a) * 1.5 * dt; R.z -= Math.sin(a) * 1.5 * dt; if (R.state === 'air') land(surf); }
+  } else if (hit && GAME.mode === 'sup' && rodeaPilar(R.x, R.z)) {
+    [R.x, R.z] = rodeaPilar(R.x, R.z);
+    R.v *= Math.exp(-0.8 * dt);
   } else if (hit && GAME.mode === 'sup') { const s = Math.sign(R.v) || 1; R.x -= H.x * 0.5 * s; R.z -= H.z * 0.5 * s; R.v *= -0.3; }
   else if (hit) {
     R.x -= H.x * 8; R.z -= H.z * 8; R.h += Math.PI;
     fall('¡CONTRA ' + hit.toUpperCase() + '!');
   }
   // el cuerpo mira a sotavento: gira media vuelta al cambiar de amura (pasando por mirar hacia delante)
-  const yawT = GAME.mode === 'sup' ? surfB() && R.surf > 0.3 ? 0 : Math.PI / 2 : R.s > 0 ? 0 : Math.PI;
+  const yawT = GAME.mode === 'sup' ? surfB() && R.surf > 0.3 || foilE() ? 0 : Math.PI / 2 : R.s > 0 ? 0 : Math.PI;
   R.yaw += clamp(yawT - R.yaw, -dt * 6, dt * 6);
   // la estela y las salpicaduras leen esto
   RIDER.pos.set(R.x, 0, R.z); RIDER.vel.set(H.x * R.v, 0, H.z * R.v); RIDER.edge = R.foilOn ? 0 : R.turn * 0.4; RIDER.state = R.state === 'air' ? 'air' : R.state;

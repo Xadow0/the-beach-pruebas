@@ -602,13 +602,54 @@ body.buz #mpEq {
   padding: 38px 5px 0;
   font-size: 14px;
 }
-#hud #bRun {
-  right: calc(var(--pr) + 130px);
-  bottom: calc(26px + env(safe-area-inset-bottom));
-}
 #hud.pie #bExit {
   right: calc(var(--pr) + 130px);
   bottom: calc(100px + env(safe-area-inset-bottom));
+}
+/* andando (.corre, en menus.js): correr no se mueve nunca de su esquina; coger, subir y demás salen a su izquierda */
+#hud #bRun {
+  right: calc(var(--pr) + 14px);
+  bottom: calc(26px + env(safe-area-inset-bottom));
+  width: 104px;
+  height: 104px;
+  padding-top: 47px;
+  font-size: 16px;
+  background-size: 36px, auto;
+  background-position:
+    center 17%,
+    center;
+}
+#hud.corre #bJump:not(.take) {
+  display: none;
+}
+#hud.corre #bJump.take,
+#hud.walk.corre.sube:not(.drive) #bExit {
+  right: calc(var(--pr) + 132px);
+  bottom: calc(26px + env(safe-area-inset-bottom));
+  width: 94px;
+  height: 94px;
+  padding: 44px 6px 0;
+  font-size: 14px;
+}
+#hud.walk.corre.toma.sube:not(.drive) #bExit {
+  bottom: calc(132px + env(safe-area-inset-bottom));
+}
+/* remando, en surf y en electrofoil no hay círculo derecho: el botón (gas, sprint) va también en el sitio de «Correr» */
+#hud.sup:not(.walk) #bJump#bJump {
+  right: calc(var(--pr) + 14px);
+  bottom: calc(26px + env(safe-area-inset-bottom));
+  width: 104px;
+  height: 104px;
+  padding-top: 47px;
+  font-size: 16px;
+  background-size:
+    36px,
+    auto,
+    auto;
+}
+#hud.sup:not(.walk) #bArena#bArena {
+  right: calc(var(--pr) + 134px);
+  bottom: calc(45px + env(safe-area-inset-bottom));
 }
 #hud.pie #stR {
   visibility: hidden;
@@ -683,7 +724,7 @@ body.buz #mpEq {
   display: block;
 }
 /* subirse a un barco, las escaleras y la documentación */
-:is(#bLad, #bWake, #bKet, #bPes, #bBuc, #bDoc, #bFut, #bTen, #bVol, #bBas, #bPis, #bGru, #bCar, #bCaj, #bSil, #bGol, #bVar, #bSka, #bRem, #bBot, #bApn) {
+:is(#bLad, #bWake, #bKet, #bPes, #bBuc, #bDoc, #bFut, #bTen, #bVol, #bBas, #bPis, #bGru, #bCar, #bCaj, #bSil, #bGol, #bVar, #bSka, #bArp, #bRem, #bBot, #bApn) {
   padding: 13px 20px 13px 50px !important;
   border: 3px solid #fff !important;
   border-radius: 16px !important;
@@ -691,6 +732,41 @@ body.buz #mpEq {
   font: 700 17px/1.1 var(--mbody) !important;
   letter-spacing: 0 !important;
   background: var(--ico, none) 15px center/27px no-repeat var(--sun) !important;
+}
+/* los mortales, asomado al borde del Pantalán (mortales.js) */
+#mortales {
+  position: fixed;
+  z-index: 4;
+  left: 50%;
+  transform: translateX(-55%);
+  bottom: calc(34px + env(safe-area-inset-bottom));
+  display: flex;
+  gap: 8px;
+  pointer-events: auto;
+}
+#mortales[hidden] {
+  display: none;
+}
+#mortales button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 12px;
+  border: 3px solid #fff;
+  border-radius: 16px;
+  color: var(--mink);
+  background: var(--sun);
+  font: 700 15px/1.1 var(--mbody);
+  touch-action: manipulation;
+}
+#mortales svg {
+  width: 24px;
+  height: 24px;
+}
+@media (max-width: 520px) and (orientation: portrait) {
+  #mortales {
+    bottom: calc(330px + env(safe-area-inset-bottom));
+  }
 }
 /* lo que se puede hacer en cada barco: abajo, entre los dos mandos (en la barca de wake, arriba) */
 :is(#ketBar, #pesBar, #bucBar) {
@@ -1388,9 +1464,14 @@ body.buz #mpEq {
     right: calc(var(--pr) + 112px);
     bottom: calc(165px + env(safe-area-inset-bottom));
   }
-  #hud.pie #bExit {
-    right: calc(var(--pr) + 24px);
+  #hud.pie #bExit,
+  #hud.corre #bJump.take,
+  #hud.walk.corre.sube:not(.drive) #bExit {
+    right: calc(var(--pr) + 19px);
     bottom: calc(142px + env(safe-area-inset-bottom));
+  }
+  #hud.walk.corre.toma.sube:not(.drive) #bExit {
+    bottom: calc(248px + env(safe-area-inset-bottom));
   }
   #aviso {
     right: 3vw;
@@ -1546,63 +1627,47 @@ body.buz #mpEq {
   color: var(--mink);
   font-size: 34px;
 }
+/* acelerar, en el círculo de «Correr»; frenar, a su izquierda */
+:is(#pGas, #pFre) {
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--osc);
+  text-align: center;
+}
 #pGas {
   right: calc(var(--pr) + 14px);
-  bottom: calc(34px + env(safe-area-inset-bottom));
-  width: 62px;
-  height: 121px;
+  bottom: calc(26px + env(safe-area-inset-bottom));
+  width: 104px;
+  height: 104px;
+  font-size: 16px;
 }
 #pFre {
-  right: calc(var(--pr) + 98px);
-  bottom: calc(34px + env(safe-area-inset-bottom));
-  width: 82px;
-  height: 86px;
+  right: calc(var(--pr) + 132px);
+  bottom: calc(26px + env(safe-area-inset-bottom));
+  width: 94px;
+  height: 94px;
 }
-:is(#pGas, #pFre) svg {
+:is(#pGas, #pFre) .ico {
   display: block;
-  width: 100%;
-  height: 100%;
-  opacity: 0.52;
-  transform-origin: 50% 0;
-  transition:
-    transform 0.09s,
-    opacity 0.09s;
+  margin: 0 auto 7px;
+  font-size: 34px;
+}
+#pFre .ico {
+  font-size: 28px;
 }
 :is(#pGas, #pFre) b {
-  position: absolute;
-  inset: auto -14px -20px;
-  text-align: center;
-  white-space: nowrap;
-  text-shadow: 0 1px 4px #000;
-}
-:is(#pGas, #pFre)::before {
-  content: '';
-  position: absolute;
-  inset: 9px -2px 0;
-  border-radius: 15px;
-  opacity: 0;
-  box-shadow:
-    0 0 0 3px var(--luz),
-    0 0 14px 3px var(--luz);
-}
-#pGas {
-  --luz: var(--lima);
-}
-#pFre {
-  --luz: var(--coral);
-}
-#pFre.atras {
-  --luz: #fff;
+  display: block;
 }
 #pFre.atras b {
   color: var(--sun);
 }
-:is(#pGas, #pFre):is(.on, .pisa) svg {
-  opacity: 0.85;
-  transform: perspective(420px) rotateX(-17deg) scale(0.97);
+:is(#pGas, #pFre):is(.on, .pisa) {
+  transform: scale(0.94);
+  background: rgba(120, 165, 20, 0.85);
 }
-:is(#pGas, #pFre):is(.on, .pisa)::before {
-  opacity: 1;
+#pFre:is(.on, .pisa) {
+  background: rgba(214, 78, 60, 0.85);
 }
 :is(#mCab, #mVela) {
   place-items: center;
@@ -1617,8 +1682,8 @@ body.buz #mpEq {
   color: var(--mink);
 }
 #mCab {
-  right: calc(var(--pr) + 102px);
-  bottom: calc(132px + env(safe-area-inset-bottom));
+  right: calc(var(--pr) + 142px);
+  bottom: calc(130px + env(safe-area-inset-bottom));
   width: 74px;
   height: 74px;
   font-size: 13px;
@@ -1781,12 +1846,30 @@ body.buz #mpEq {
   display: none !important;
 }
 #hud.walk.drive.sube #bExit {
-  right: calc(var(--pr) + 105px);
-  bottom: calc(134px + env(safe-area-inset-bottom));
+  right: calc(var(--pr) + 145px);
+  bottom: calc(130px + env(safe-area-inset-bottom));
   width: 68px;
   height: 68px;
   padding-top: 34px;
   background-size: 25px, auto;
+}
+@media (max-width: 520px) and (orientation: portrait) {
+  #pFre {
+    right: calc(var(--pr) + 19px);
+    bottom: calc(142px + env(safe-area-inset-bottom));
+  }
+  #hud.walk.drive.sube #bExit {
+    right: calc(var(--pr) + 125px);
+    bottom: calc(155px + env(safe-area-inset-bottom));
+  }
+  #mCab {
+    right: calc(var(--pr) + 29px);
+    bottom: calc(246px + env(safe-area-inset-bottom));
+  }
+  #hud.sup:not(.walk) #bArena#bArena {
+    right: calc(var(--pr) + 33px);
+    bottom: calc(142px + env(safe-area-inset-bottom));
+  }
 }
 /* SALIR guarda dentro «al puerto» y «al agua» */
 :is(#pesBar, .wbt):not(.sale, .uno) :is([data-a='port'], [data-a='off']),
@@ -2174,7 +2257,7 @@ body.enmenu :is(#ketBar, #pesBar, #bucBar, #wkHud) {
 #bPis,
 #bGru,
 #bCar,
-#bCaj, #bSil, #bGol, #bVar, #bSka, #bRem, #bBot, #bApn {
+#bCaj, #bSil, #bGol, #bVar, #bSka, #bArp, #bRem, #bBot, #bApn {
   position: fixed;
   z-index: 4;
   left: 50%;
@@ -2192,7 +2275,7 @@ body.enmenu :is(#ketBar, #pesBar, #bucBar, #wkHud) {
 #bPis::first-letter,
 #bGru::first-letter,
 #bCar::first-letter,
-#bCaj::first-letter, #bSil::first-letter, #bGol::first-letter, #bVar::first-letter, #bSka::first-letter, #bRem::first-letter, #bBot::first-letter, #bApn::first-letter {
+#bCaj::first-letter, #bSil::first-letter, #bGol::first-letter, #bVar::first-letter, #bSka::first-letter, #bArp::first-letter, #bRem::first-letter, #bBot::first-letter, #bApn::first-letter {
   text-transform: uppercase;
 }
 #hud:is(.fut, .gru) :is(#bJump, #stR, #bRun, #vid, #bArena) {
@@ -2602,7 +2685,7 @@ body.enmenu :is(#ketBar, #pesBar, #bucBar, #wkHud) {
 #bPis,
   #bGru,
   #bCar,
-  #bCaj, #bSil, #bGol, #bVar, #bSka, #bRem, #bBot, #bApn {
+  #bCaj, #bSil, #bGol, #bVar, #bSka, #bArp, #bRem, #bBot, #bApn {
     bottom: calc(300px + env(safe-area-inset-bottom));
   }
   #hud:is(.fut, .gru) #trick {
@@ -3198,15 +3281,135 @@ body.enmenu :is(#ketBar, #pesBar, #bucBar, #wkHud) {
   opacity: 0.4;
 }
 
+/* la cámara del fusil (fusil-captura.js) y el letrero que sale en lugar de la cruz */
+#fusM.txt i {
+  display: none;
+}
+#fusM.txt span:empty {
+  display: none;
+}
+#fusM.txt span {
+  top: -108px;
+  padding: 7px 12px;
+  border-radius: 14px;
+  background: rgba(13, 22, 32, 0.62);
+  font-size: 13px;
+}
+#fusC {
+  position: fixed;
+  z-index: 4;
+  right: calc(62px + env(safe-area-inset-right));
+  bottom: calc(169px + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 50px;
+  height: 50px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--osc);
+  font-size: 25px;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+#fusC[hidden] {
+  display: none;
+}
+/* el fusil de pesca (fusil.js): la mira y el botón de disparar */
+#fusM, #bFus {
+  position: fixed;
+  z-index: 4;
+}
+:is(#fusM, #bFus)[hidden] {
+  display: none !important;
+}
+#fusM {
+  left: 50%;
+  top: 50%;
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  pointer-events: none;
+}
+#fusM i {
+  position: absolute;
+  inset: 0;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+  box-shadow: 0 0 3px rgba(0, 0, 0, 0.6);
+}
+#fusM i::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px;
+  border-radius: 50%;
+  background: #fff;
+}
+#fusM.pez i {
+  border-color: #ffd23a;
+}
+#fusM.pez i::after {
+  background: #ffd23a;
+}
+#fusM span {
+  position: absolute;
+  left: 50%;
+  top: 44px;
+  transform: translateX(-50%);
+  color: #fff;
+  font: 700 12px/1 var(--mbody);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+  white-space: nowrap;
+}
+#bFus {
+  pointer-events: auto;
+  right: calc(max(18px, env(safe-area-inset-right)) + 154px);   /* al lado del círculo de subir y bajar */
+  bottom: calc(34px + env(safe-area-inset-bottom));
+  width: 104px;
+  height: 104px;
+  padding: 0;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(206, 74, 26, 0.82);
+  font: 900 12px/1 var(--mbody);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+#bFus.on {
+  background: #ff8a3a;
+}
+#bFus.no {
+  opacity: 0.45;
+}
+@media (max-width: 520px) and (orientation: portrait) {
+  #bFus {
+    right: calc(28px + env(safe-area-inset-right));
+    bottom: calc(158px + env(safe-area-inset-bottom));
+  }
+  #fusC {
+    right: calc(146px + env(safe-area-inset-right));
+    bottom: calc(185px + env(safe-area-inset-bottom));
+  }
+}
+
 /* snorkel y apnea (apnea.js): el aire, los botones de subir y bajar y el borde oscuro */
-#apGas, #apVer {
+#apGas {
   z-index: 4;
   position: fixed;
   display: flex;
   color: #fff;
 }
-body:not(.jugando) :is(#apGas, #apVer),
-:is(#apGas, #apVer, #bApn)[hidden] {
+body:not(.jugando) :is(#apGas, #apBaja),
+:is(#apGas, #apBaja, #bApn)[hidden] {
   display: none !important;
 }
 #apGas {
@@ -3220,6 +3423,10 @@ body:not(.jugando) :is(#apGas, #apVer),
   font: 900 20px/1 var(--mbody);
   pointer-events: none;
   font-variant-numeric: tabular-nums;
+}
+/* con los objetos abiertos, el aire baja para no taparlos */
+body:has(#objs:not([hidden])) :is(#apGas, #bucGas) {
+  top: calc(206px + env(safe-area-inset-top)) !important;
 }
 #apGas span {
   display: block;
@@ -3243,12 +3450,100 @@ body:not(.jugando) :is(#apGas, #apVer),
 #apGas.rojo {
   background: rgba(190, 24, 14, 0.82);
 }
-#apVer {
+/* el círculo de subir y bajar (palanca-agua.js), gemelo del de nadar, y el BAJAR de cuando nadas por arriba */
+.prof {
+  position: fixed;
+  z-index: 4;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: calc(22px + env(safe-area-inset-bottom));
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+/* ocupa el sitio del de mirar: para mirar se arrastra por la pantalla */
+body.buz #stR {
+  visibility: hidden;
+}
+.prof[hidden],
+body:not(.jugando) .prof {
+  display: none;
+}
+.prof svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.prof circle {
+  fill: rgba(13, 22, 32, 0.26);
+  stroke: rgba(255, 255, 255, 0.7);
+  stroke-width: 2;
+}
+.prof.on circle {
+  stroke: #8fdcff;
+}
+.prof path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.prof text {
+  fill: #fff;
+  font: 700 12px var(--mbody);
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: rgba(3, 41, 52, 0.55);
+  stroke-width: 2px;
+}
+.prof i {
+  position: absolute;
+  left: calc(50% - 22px);
+  top: calc(50% - 22px);
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.88);
+  opacity: 0.5;
+}
+.prof.on i {
+  opacity: 1;
+}
+/* el centro: a toques, patadas para ir deprisa */
+.prof i {
+  display: grid;
+  place-items: center;
+  color: var(--mink);
+  font-size: 28px;
+  opacity: 0.8;
+}
+.prof i svg {
+  position: static;
+  width: 1em;
+  height: 1em;
+}
+.prof i path {
+  stroke: currentColor;
+  stroke-width: 2.4;
+}
+.prof.toc i {
+  animation: profToc 0.28s ease-out;
+}
+@keyframes profToc {
+  0% { box-shadow: 0 0 0 0 rgba(198, 244, 50, 0.95); background: var(--lima); }
+  100% { box-shadow: 0 0 0 26px rgba(198, 244, 50, 0); }
+}
+#apBaja {
+  position: fixed;
+  z-index: 4;
   right: calc(30px + env(safe-area-inset-right));
   bottom: calc(176px + env(safe-area-inset-bottom));
-  gap: 10px;
-}
-#apVer button {
   width: 66px;
   height: 66px;
   padding: 0;
@@ -3262,28 +3557,30 @@ body:not(.jugando) :is(#apGas, #apVer),
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
-#apVer small {
+#apBaja small {
   display: block;
   margin-top: 2px;
   font: 700 9px/1 var(--mbody);
 }
-#apVer button.on {
-  background: rgba(120, 205, 240, 0.85);
+#apBaja.ido {
+  opacity: 0;
+  pointer-events: none;
 }
 @media (max-width: 520px) and (orientation: portrait) {
-  #apVer.nado {
+  #apBaja {
     right: calc(134px + env(safe-area-inset-right));
     bottom: calc(150px + env(safe-area-inset-bottom));
   }
+  .prof {
+    width: 124px;
+    height: 124px;
+  }
 }
 @media (orientation: landscape) {
-  #apVer.nado {
+  #apBaja {
     right: calc(156px + env(safe-area-inset-right));
     bottom: calc(30px + env(safe-area-inset-bottom));
   }
-}
-#apVer.nado button[data-v="1"] {
-  display: none;
 }
 #apGota {
   position: fixed;
@@ -3308,16 +3605,10 @@ body:not(.jugando) :is(#apGas, #apVer),
   pointer-events: none;
   background: radial-gradient(ellipse at center, rgba(2, 12, 20, 0.15) 20%, rgba(2, 10, 16, 0.96) 78%);
 }
-@media (max-width: 520px) and (orientation: portrait) {
-  #apVer {
-    right: calc(18px + env(safe-area-inset-right));
-    bottom: calc(206px + env(safe-area-inset-bottom));
-  }
-}
 @media (orientation: landscape) {
   body.apn #bExit {
     right: calc(30px + env(safe-area-inset-right)) !important;
-    bottom: calc(40px + env(safe-area-inset-bottom)) !important;
+    bottom: calc(180px + env(safe-area-inset-bottom)) !important;
   }
 }
 
@@ -3377,5 +3668,278 @@ body:not(.jugando) :is(#apGas, #apVer),
 @media (max-width: 520px) and (orientation: portrait) {
   #eleM {
     top: calc(162px + env(safe-area-inset-top));
+  }
+}
+
+/* ---------- el telón: la carga al entrar a jugar (telon.js) */
+#telon {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 26px;
+  background: linear-gradient(#0e4a63, #0d1620);
+  color: var(--paper);
+  transition: opacity 0.4s;
+}
+#telon[hidden] {
+  display: none;
+}
+#telon.sube {
+  opacity: 0;
+  pointer-events: none;
+}
+#telon .logo {
+  align-self: center;
+}
+#telon .telCarga {
+  width: 220px;
+  text-align: center;
+  font: 700 15px var(--mbody);
+}
+#telon .loadbar {
+  margin-top: 10px;
+}
+
+/* ---------- las partidas (partida.js) */
+#iPart {
+  right: var(--pr);
+  bottom: calc(200px + env(safe-area-inset-bottom));
+  display: flex;
+  gap: 9px;
+}
+#iPart button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--osc);
+  color: #fff;
+  font: 700 16px var(--mbody);
+  white-space: nowrap;
+  cursor: pointer;
+}
+#iPart button:first-child {
+  background: #ffd046;
+  color: #1a1503;
+}
+#iPart .ico {
+  font-size: 20px;
+}
+body.conpartida #iEquipo {
+  display: none;
+}
+#partida .caja {
+  width: min(620px, 100%);
+}
+#partida label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#partida input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 11px;
+  box-sizing: border-box;
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font: 700 18px var(--mbody);
+  user-select: text;
+  -webkit-user-select: text;
+}
+#partida p {
+  margin: 0;
+}
+#partida p b {
+  color: #ffd046;
+}
+#partida small {
+  font-size: 14px;
+  opacity: 0.85;
+}
+#partida footer .paNota {
+  flex: 1;
+  text-align: right;
+}
+#partida footer .si {
+  min-width: 110px;
+}
+.paF {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.paL {
+  display: grid;
+  gap: 7px;
+}
+.paL > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 12px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.paL b {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 18px;
+}
+.paC {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.paE {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 9px;
+  border-radius: 12px;
+  border-top: 4px solid var(--c);
+  background: rgba(255, 255, 255, 0.07);
+}
+.paE h3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0;
+  color: var(--c);
+  font: 400 20px/1 var(--display);
+}
+.paE h3 small {
+  color: #fff;
+  font: 600 14px var(--mbody);
+}
+.paE > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.paE > div b {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.paE > div .ico {
+  color: var(--lima);
+  font-size: 22px;
+}
+.paE .cara {
+  width: 32px;
+  height: 32px;
+}
+#paFin,
+#paCuenta {
+  position: fixed;
+  z-index: 40;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  color: #fff;
+  font: 700 17px var(--mbody);
+}
+#paFin {
+  top: calc(var(--pt) + 8px);
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: rgba(13, 22, 32, 0.94);
+}
+#paFin > b {
+  display: block;
+  font: 400 30px/1.05 var(--display);
+}
+#paFin > div {
+  display: flex;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 10px;
+}
+#paCuenta {
+  top: 24%;
+  pointer-events: none;
+  text-shadow: 0 2px 8px #000;
+}
+#paCuenta b {
+  display: block;
+  font: 400 76px/1 var(--display);
+}
+#paCuenta small {
+  display: block;
+  font-size: 19px;
+}
+#paChip {
+  /* en el borde de abajo del mapa pequeño: es del mapa de lo que habla, y ahí no pisa nada */
+  position: fixed;
+  z-index: 6;
+  right: var(--pr);
+  top: calc(var(--pt) + var(--mapaH) - 25px);
+  width: var(--mapa);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 3px 4px;
+  border-radius: 0 0 11px 11px;
+  background: rgba(13, 22, 32, 0.86);
+  color: #fff;
+  font: 700 15px/19px var(--mbody);
+  white-space: nowrap;
+  pointer-events: none;
+}
+#paChip i {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+#paChip small {
+  font-size: 13px;
+  opacity: 0.9;
+}
+#paFin[hidden],
+#paCuenta[hidden],
+#paChip[hidden] {
+  display: none;
+}
+body.enpartida #bigmap :is(.mpL, .mpF) {
+  display: none;
+}
+@media (orientation: portrait) {
+  #iPart {
+    left: var(--pl);
+    bottom: calc(298px + env(safe-area-inset-bottom));
+  }
+  #iPart button {
+    flex: 1;
+  }
+  body.conpartida #iPart {
+    bottom: calc(202px + env(safe-area-inset-bottom));
+  }
+  #partida footer .paNota {
+    flex-basis: 100%;
+    order: -1;
+    text-align: left;
   }
 }

@@ -151,9 +151,20 @@ const KET = (() => {
     if (!CLR) { const S1 = 12, free = (x, z) => marAt(x, z) === 0 && groundH(x, z) < -2.4, A = RT.map((q, k) => { if (k % S1) return 0; if (q[4] < 4) return 0; let c = 74; for (const e of [1, -1]) for (let d = 14; d <= 84; d += 10) if (!free(q[1] + Math.cos(q[3]) * e * d, q[2] - Math.sin(q[3]) * e * d)) { c = Math.min(c, Math.max(0, d - 20)); break; } return c; }).filter((v, k) => k % S1 === 0), W = 9, M = A.map((v, k) => Math.min(...A.slice(Math.max(0, k - W), k + W + 1))); CLR = M.map((v, k) => { let a = 0, n = 0; for (let j = Math.max(0, k - W); j <= Math.min(M.length - 1, k + W); j++) { a += M[j]; n++; } return a / n; }); CLR.S = S1; }
     const u = i / CLR.S, a = Math.min(CLR.length - 1, Math.floor(u)), b = Math.min(CLR.length - 1, a + 1); return lerp(CLR[a], CLR[b], u - a);
   };
+  // cuánto da bordos en cada sitio (de 0 a 1, cada BG puntos). Entra y sale poco a poco: si no, al empezar a darlos se iba de lado volando
+  const BG = 13, BN = 24, BQ = new Map(), BF = { x: 9, z: 9 };
+  function crudo(g) {
+    const a = clamp(g * BG, 0, RT.length - 1), f = WIND.F; if (RT[a][4] <= 4) return 0; let k = 0;
+    for (let j = -5; j <= 5; j++) { const h = RT[clamp(a + j * 26, 0, RT.length - 1)][3]; k += (1 - smooth(36, 56, Math.acos(clamp(Math.sin(h) * f.x + Math.cos(h) * f.z, -1, 1)) / DEG)) * (6 - Math.abs(j)) / 36; }
+    return k * Math.max(0, 1 - Math.abs(angDiff(RT[Math.max(0, a - 90)][3], RT[Math.min(RT.length - 1, a + 90)][3])) / 0.8);
+  }
+  function bordo(g) {
+    if (Math.abs(WIND.F.x - BF.x) + Math.abs(WIND.F.z - BF.z) > 1e-4) { BQ.clear(); BF.x = WIND.F.x; BF.z = WIND.F.z; }
+    let k = 1; for (let j = -BN; j <= BN; j++) { let v = BQ.get(g + j); if (v === undefined) BQ.set(g + j, v = crudo(g + j)); k = Math.min(k, v + Math.abs(j) / BN); } return k;
+  }
   function at(t, o) {   // el punto de la ruta que toca en ese segundo, con sus bordos
     t = clamp(t, 0, TT); let a = 0, b = RT.length - 1; while (b - a > 1) { const m = (a + b) >> 1; RT[m][0] <= t ? a = m : b = m; } const p = RT[a], q = RT[b], u = clamp((t - p[0]) / Math.max(1e-3, q[0] - p[0]), 0, 1), h = p[3] + angDiff(p[3], q[3]) * u; o.i = a; o.x = lerp(p[1], q[1], u); o.z = lerp(p[2], q[2], u); o.h = h; o.v = lerp(p[4], q[4], u); o.d = 0;
-    if (p[4] > 4) { const f = WIND.F; let k = 0; for (let j = -5; j <= 5; j++) { const n = clamp(a + j * 26, 0, RT.length - 2), h2 = RT[n][3] + angDiff(RT[n][3], RT[n + 1][3]) * u; k += (1 - smooth(36, 56, Math.acos(clamp(Math.sin(h2) * f.x + Math.cos(h2) * f.z, -1, 1)) / DEG)) * (6 - Math.abs(j)) / 36; } k *= Math.max(0, 1 - Math.abs(angDiff(RT[Math.max(0, a - 90)][3], RT[Math.min(RT.length - 1, a + 90)][3])) / 0.8); if (k > 0.001) { o.d = k * clr(a + u) * Math.asin(0.97 * Math.sin((a + u) / LT * TAU)) / 1.326; o.x += Math.cos(h) * o.d; o.z -= Math.sin(h) * o.d; } } return o;
+    if (p[4] > 4) { const w = (a + u) / BG, n = Math.floor(w), k = lerp(bordo(n), bordo(n + 1), w - n); if (k > 0.001) { o.d = k * clr(a + u) * Math.asin(0.97 * Math.sin((a + u) / LT * TAU)) / 1.326; o.x += Math.cos(h) * o.d; o.z -= Math.sin(h) * o.d; } } return o;
   }
   const O1 = {}, O2 = {}, O3 = {};
   function lugar(tt, o) {   // tt: segundos desde que suelta amarras (antes de 0, amarrado)
@@ -167,7 +178,7 @@ const KET = (() => {
   //  LLEVARLO TÚ
   // =====================================================================================
   const HULL = [[0, 7.3], [1.2, 4.6], [-1.2, 4.6], [1.95, 1.8], [-1.95, 1.8], [2, -1], [-2, -1], [1.8, -4], [-1.8, -4], [1.35, -6.6], [-1.35, -6.6]]; let self = false;
-  function hits(x, z, h) { const s = Math.sin(h), c = Math.cos(h); self = true; let r = null; for (const [a, b] of HULL) { const u = x + c * a + s * b, v = z - s * a + c * b; if (__TW.shut(u, v) || marAt(u, v) === 0 && groundH(u, v) > -1.25) { r = [c * a + s * b, -s * a + c * b]; break; } } self = false; return r; }
+  function hits(x, z, h) { const s = Math.sin(h), c = Math.cos(h); self = true; let r = null; for (const [a, b] of HULL) { const u = x + c * a + s * b, v = z - s * a + c * b; if (__TW.shut(u, v) || pierTecho(u, v, 1) || marAt(u, v) === 0 && groundH(u, v) > -1.25) { r = [c * a + s * b, -s * a + c * b]; break; } } self = false; return r; }
   const inHull = (x, z, m = 0) => { const dx = x - S.x, dz = z - S.z; if (dx * dx + dz * dz > 170) return false; const s = Math.sin(S.h), c = Math.cos(S.h), a = c * dx - s * dz, b = s * dx + c * dz; return b > -6.8 - m && b < 7 + m && Math.abs(a) < side(clamp(b, -6.7, 6.7)) + m; };
   const enPuerto = () => S.x > -650 && S.x < -385 && S.z > -262;
   const polar = tw => smo(29, 47, tw) * (0.82 + 0.3 * smo(55, 100, tw) - 0.38 * smo(120, 180, tw));
@@ -254,7 +265,9 @@ const KET = (() => {
 
     say('¡A BORDO!<small>' + (otroLleva() ? 'lo lleva ' + esc(P.st.n || 'otro jugador') : 'lo lleva el patrón; si quieres, llévalo tú') + (on.tow ? ' · ' + (bar_ ? 'la barca' : 'la moto') + ' va detrás, a remolque' : '') + '</small>', 'info', 3.6); if (!otroLleva()) dice(on.tow ? ['¡Menudo salto! Bienvenido', '¡Agárrate, que ya te tengo!'] : ['¡Bienvenido a bordo!', '¡Sube, que hay buen viento!']);
   }
-  function salta() {   // desde el mapa: apareces ya a bordo, esté donde esté
+  function salta() {
+    if (PARTIDA.quieto()) return;
+     // desde el mapa: apareces ya a bordo, esté donde esté
     if (on.v || !GAME.running) return; if (lleno()) { say('EL VELERO VA LLENO', 'info', 2); return; }
     if (PL.on) pierQuit(); if (R.state !== 'walk' || WK.ph !== 'free') { const o = ABO.de('ket'); if (o) ABO.deja(o); }
     landAt(DOCK[0], DOCK[1]); embarca(null); CAM.pos.set(S.x - Math.sin(S.h) * 12, 7, S.z - Math.cos(S.h) * 12); camera.position.copy(CAM.pos); WK.look = null;
@@ -274,7 +287,7 @@ const KET = (() => {
   };
   function espera() {
     if (A.esp) {
-      if (on.v || peersOn().length) { A.esp = false; A.tt = -25; engancha(); } else if (!cercaDe(R, BERTH[0], BERTH[1], PTO + 70)) A.esp = on.auto = false;
+      if (on.v || peersOn().length) { A.esp = false; A.tt = -25; alaRuta(); } else if (!cercaDe(R, BERTH[0], BERTH[1], PTO + 70)) A.esp = on.auto = false;
       else { Object.assign(S, { x: BERTH[0], z: BERTH[1], h: H0, v: 0, k: 0, steer: 0, moor: true }); on.auto = true; }
       return A.esp;
     }
@@ -285,11 +298,11 @@ const KET = (() => {
   }
   function toma() {
     on.auto = true; on.vT = 0; on.sh = 0; Object.assign(A, { ev: 0, hold: 0, stk: 0, far: 0, free: true }); const now = lugar(reloj(), O3);
-    if (Math.hypot(now.x - S.x, now.z - S.z) < 9 && Math.abs(angDiff(now.h, S.h)) < 0.6) { A.tt = reloj(); engancha(); return; }
-    if (Math.hypot(S.x - BERTH[0], S.z - BERTH[1]) < 3) { A.tt = -25; engancha(); return; }
+    if (Math.hypot(now.x - S.x, now.z - S.z) < 9 && Math.abs(angDiff(now.h, S.h)) < 0.6) { A.tt = reloj(); alaRuta(); return; }
+    if (Math.hypot(S.x - BERTH[0], S.z - BERTH[1]) < 3) { A.tt = -25; alaRuta(); return; }
     let bd = 1e9; const p = enPuerto(); RT.forEach((q, i) => { if (q[4] < 0 || i % 4 || !p && q[4] < 4) return; const d = Math.hypot(q[1] - S.x, q[2] - S.z) + 14 * Math.abs(angDiff(q[3], S.h)); if (d < bd) { bd = d; A.i = i; } }); A.tt = RT[A.i][0];
   }
-  function engancha() { const o = lugar(A.tt, O3); A.free = false; A.ox = S.x - o.x; A.oz = S.z - o.z; A.oh = angDiff(o.h, S.h); }
+  function alaRuta() { const o = lugar(A.tt, O3); A.free = false; A.ox = S.x - o.x; A.oz = S.z - o.z; A.oh = angDiff(o.h, S.h); }
   // Si vas nadando o remando hacia él, el patrón se para y te espera (minuto y medio como mucho); al subirte, sigue
   function teEspera(dt, P) {
     const q = on.v || P || S.moor || S.anc || A.esp || enPuerto() ? null : WK.ph === 'apnea' ? 'nado' : ABO.de('ket'), d = Math.hypot(R.x - S.x, R.z - S.z), si = (q === 'nado' || q === 'tabla' && GAME.mode === 'sup') && d < 55 && A.nt < 90;
@@ -300,15 +313,15 @@ const KET = (() => {
     if (ANCLA.quieto(dt)) return;   // fondeado (ancla.js)
     A.cd -= dt; const v0 = S.v;
     if (!A.free) {   // en su ruta: el desvío se va cerrando y ajusta un poco la marcha hasta ir otra vez con la hora
-      A.hold = Math.max(0, A.hold - dt); const e = vuelta(reloj() - A.tt), rt = A.hold ? 0 : clamp(1 + e / 30, 0.8, 1.22) * A.mar; A.tt += rt * dt; if (A.tt > TT) A.tt -= PER; const o = lugar(A.tt, O3), f = Math.exp(-0.22 * dt); A.ox *= f; A.oz *= f; A.oh *= f;
+      A.hold = Math.max(0, A.hold - dt); const e = vuelta(reloj() - A.tt), rt = A.hold ? 0 : clamp(1 + e / 14, 0.85, 1.12) * A.mar; A.tt += rt * dt; if (A.tt > TT) A.tt -= PER; const o = lugar(A.tt, O3), f = Math.exp(-0.13 * dt); A.ox *= f; A.oz *= f; A.oh *= f;
       S.x = o.x + A.ox; S.z = o.z + A.oz; S.h = o.h + A.oh; S.v = lerp(v0, o.v * rt, clamp(dt * 2, 0, 1)); S.steer = lerp(S.steer, A.hold ? 0 : o.steer, clamp(dt * 3, 0, 1)); S.k = clamp(S.k + clamp(o.k - S.k, -dt / 8, dt / 8), 0, 1); S.moor = o.moor && Math.hypot(A.ox, A.oz) < 0.4;
-      if (!A.hold && Math.abs(e) < 0.5 && Math.hypot(A.ox, A.oz) < 0.25 && Math.abs(A.oh) < 0.03) on.auto = false; return;
+      if (!A.hold && Math.abs(e) < 0.02 && Math.hypot(A.ox, A.oz) < 0.05 && Math.abs(A.oh) < 0.01) on.auto = false; return;
     }
     S.moor = false; let want, vt; const port = enPuerto();
     if (A.ev > 0) { A.ev -= dt; want = A.h; vt = 3.2; if (A.ev <= 0) { const n = A.stk; const t0 = A.tt; toma(); A.stk = n; if (A.free && Math.abs(A.tt - t0) > 200 && RT[A.i][4] > 4 && Math.hypot(at(t0, O3).x - S.x, O3.z - S.z) < 120) { A.tt = t0; A.i = O3.i; } } }
     else {
       let bd = 1e9, bi = A.i; for (let i = Math.max(0, A.i - 20); i < Math.min(RT.length, A.i + 90); i++) { const q = RT[i], d = Math.hypot(q[1] - S.x, q[2] - S.z); if (d < bd) { bd = d; bi = i; } } A.i = bi; const q = RT[bi], far = Math.min(RT.length - 1, bi + (port ? 12 : Math.round(26 + bd * 0.5))); at(RT[far][0], O3); want = Math.atan2(O3.x - S.x, O3.z - S.z); vt = Math.min(4.8, Math.abs(q[4]) + 0.4);
-      at(RT[bi][0], O1); const dd = Math.hypot(O1.x - S.x, O1.z - S.z); if (dd < (port ? 7 : 5) && Math.abs(angDiff(S.h, O1.h)) < 0.7 || bi > RT.length - 30 && dd < 12) { A.tt = RT[bi][0]; A.stk = 0; engancha(); return; }
+      at(RT[bi][0], O1); const dd = Math.hypot(O1.x - S.x, O1.z - S.z); if (dd < (port ? 7 : 5) && Math.abs(angDiff(S.h, O1.h)) < 0.7 || bi > RT.length - 30 && dd < 12) { A.tt = RT[bi][0]; A.stk = 0; alaRuta(); return; }
     }
     const ghost = A.stk > 5, dh = angDiff(S.h, want); S.steer = lerp(S.steer, clamp(dh * 1.8, -1, 1), clamp(dt * 2, 0, 1)); S.v = lerp(S.v, vt * (Math.abs(dh) > 1.2 ? 0.6 : 1), clamp(dt * 0.35, 0, 1)); S.k = clamp(S.k + (port ? -1 : 1) * dt / 8, 0, 1);
     const h = S.h + S.steer * (S.v / lerp(8, 15, clamp(S.v / 6, 0, 1)) + 0.05) * dt, x = S.x + Math.sin(h) * S.v * dt, z = S.z + Math.cos(h) * S.v * dt, c = ghost ? null : hits(x, z, h); if (ghost) A.stk += dt;
@@ -339,7 +352,7 @@ const KET = (() => {
   function aLaMoto() {
     const w = on.tow; if (!w || !on.v) return; on.tow = null; cabo.visible = false; const vv = Math.max(0, S.v); leave(); dice(['¡Hasta luego!', '¡Buena proa!']);
     if (w === __TW) { Object.assign(R, { x: w.TRK.x, z: w.TRK.z, y: 0, v: 0, state: 'walk' }); setPh('free'); w.on.v = false; w.getOn(); if (w.on.v) w.mode('pilot'); return; }
-    CAR = MOTO = w; w.n = (w.n || 0) + 1; Object.assign(w, { used: true, seat: 1, v: vv, vh: w.h, off: false, hb: 0, gas: 0, fol: false, tgt: null, lean: 0, vy: 0, say: 0 }); PL.keep = false; Object.assign(R, { x: w.x, z: w.z, y: w.y, state: 'walk' }); Object.assign(WK, { press: true, look: null, camT: 9, cy: w.h, cp: 0.2 }); setPh('drive'); say('¡A FONDO!<small>el pedal de la derecha acelera</small>', 'clean', 2);
+    CAR = MOTO = w; w.n = (w.n || 0) + 1; Object.assign(w, { used: true, seat: 1, v: vv, vh: w.h, off: false, hb: 0, gas: 0, fol: false, tgt: null, lean: 0, vy: 0, say: 0 }); PL.keep = false; Object.assign(R, { x: w.x, z: w.z, y: w.y, state: 'walk' }); Object.assign(WK, { press: true, look: null, camT: 9, cy: w.h, cp: 0.2 }); setPh('drive'); say('¡A FONDO!<small>el botón de la derecha acelera</small>', 'clean', 2);
   }
   const shore = () => { if (Math.abs(S.v) > 1.8) return null; if (Math.hypot(S.x - BERTH[0], S.z - BERTH[1]) < 9) return DOCK; for (let r = 2; r <= 9; r++) for (let k = 0; k < 24; k++) { const a = k / 24 * TAU, x = S.x + Math.cos(a) * r, z = S.z + Math.sin(a) * r; if (groundH(x, z) > 0.2 && canWalk(x, z) && (r < 9 || groundC(x, z) === G_.SAND)) return [x, z]; } return null; };
   const B_ = {}; for (const b of barE.children) B_[b.dataset.a] = b; const pon = (b, w, on_) => { if (b.textContent !== w) b.textContent = w; if (b.hidden !== !on_) b.hidden = !on_; };
@@ -371,8 +384,8 @@ const KET = (() => {
     else if (P && on.auto && P.id < NET.id) on.auto = A.esp = false;
     teEspera(dt, P);
     if (!on.v || on.seat) {
-      const mio = on.auto && !(P && q[0] === 1); if (!mio && !P && tick.P && d0 < 260) { toma(); }   // quien lo mandaba se ha ido: sigue el patrón desde donde está
-      if (espera()) ajenos(); else if (on.auto) { solo(dt); ajenos(); if (d0 > 260 && !on.v && !peersOn().length) { if ((A.far += dt) > 40) on.auto = false; } else A.far = 0; }
+      const mio = on.auto && !(P && q[0] === 1); if (!mio && !P && tick.P && d0 < 2700) { toma(); }   // quien lo mandaba se ha ido: sigue el patrón desde donde está
+      if (espera()) ajenos(); else if (on.auto) { solo(dt); ajenos(); if (d0 > 2700 && !on.v && !peersOn().length) { if ((A.far += dt) > 40) on.auto = false; } else A.far = 0; }
       else if (P) { ANCLA.oye(P.st.an); if (Math.hypot(S.x - q[1], S.z - q[2]) > 30) { S.x = q[1]; S.z = q[2]; S.h = q[3]; } S.v = q[4]; S.steer = q[5]; S.k = lerp(S.k, q[6], clamp(dt * 3, 0, 1)); S.h += angDiff(S.h, q[3]) * clamp(dt * 3, 0, 1); S.x = lerp(S.x + Math.sin(S.h) * S.v * dt, q[1], clamp(dt * 1.5, 0, 1)); S.z = lerp(S.z + Math.cos(S.h) * S.v * dt, q[2], clamp(dt * 1.5, 0, 1)); S.moor = !q[0] && Math.hypot(S.x - BERTH[0], S.z - BERTH[1]) < 0.6 && Math.abs(q[4]) < 0.1; }
       else { S.anc = null; sched(tg); for (const n of ['x', 'z', 'h', 'v', 'k', 'moor']) S[n] = tg[n]; S.steer = lerp(S.steer, tg.v > 4.4 ? clamp(angDiff(tick.h || tg.h, tg.h) / Math.max(dt, 0.004) * 4, -1, 1) : tg.steer, clamp(dt * 2, 0, 1)); tick.h = tg.h; }
     }

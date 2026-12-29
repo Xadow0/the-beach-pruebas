@@ -52,6 +52,7 @@ function togglePause() { if (!GAME.running || GAME.menu) return; if (window.__ME
 $el('bPause').onclick = togglePause; $el('bCam').onclick = nextCam;
 // mar adentro: te lleva al punto del mapa más lejos de la costa, navegando al través
 function toOpenSea() {
+  if (window.__PDA && PARTIDA.quieto()) return;
   if (!GAME.running) return;
   walkOff(); const phi = Math.atan2(WIND.F.z, WIND.F.x);
   R.x = 400; R.z = -2350; R.y = 0; R.vy = 0; R.air = null; R.state = 'ride'; R.v = 6; R.charge = 0; R.gybe = 0; R.foil = 0; R.foilOn = false;
@@ -62,6 +63,7 @@ function toOpenSea() {
 $el('bSea').onclick = toOpenSea;
 // ---- A LAS OLAS: te pone en el pico más cercano, justo delante de la ola que viene (o donde nacen, si hay calma)
 function toWaves(quiet) {
+  if (window.__PDA && PARTIDA.quieto()) return;
   walkOff();
   updateWaves();
   const w = WAVES.list.filter(v => v.t > 2 && v.t < SPOT.life - 14).sort((a, b) => a.t - b.t)[0];   // una ola ya formada
@@ -70,7 +72,7 @@ function toWaves(quiet) {
   R.leave = 0; R.y = 0; R.vy = 0; R.air = null; R.state = 'ride'; R.v = 8; R.charge = 0; R.gybe = 0;
   if (GAME.mode === 'wing') { R.foilOn = true; R.foil = 1; }   // ya volando: así la coges a la primera
   { const to = q => Math.cos(phi + q * 100 * DEG - SPOT.rot - Math.PI / 2); if (to(-R.s) > to(R.s)) R.s = -R.s; }   // de los dos rumbos, el que va hacia la playa
-  R.h = phi + R.s * 100 * DEG; R.yr = 0; R.turn = 0; trick.rotation.set(0, 0, 0); if (GAME.mode === 'sup') { R.h = Math.PI / 2 + SPOT.rot; R.v = 3; }
+  R.h = phi + R.s * 100 * DEG; R.yr = 0; R.turn = 0; trick.rotation.set(0, 0, 0); if (GAME.mode === 'sup') { R.h = Math.PI / 2 + SPOT.rot; R.v = foilE() ? 5 : 3; }
   trail.pts.length = 0; CAM.off = CAM.lookOff = null; CAM.h = R.h; snapKite(); KITE.prev = null;
   if (quiet) return;
   if (w) say('¡A LAS OLAS!<small>círculo derecho: ◀ SURF ▶</small>', 'info', 2);
@@ -83,7 +85,7 @@ $el('bBeach').onclick = () => toBeach(); $el('bJeep').onclick = toJeep;
 $el('bMenu').onclick = () => { try { recSave(); } catch (e) {} GAME.menu = GAME.paused = true; VID.abre(); $('hud').hidden = true; $('menu').hidden = false; document.body.classList.add('enmenu'); showPanel('pMain'); msg(''); goTxt(); sfxUpdate(); };
 function goTxt() { const s = GAME.menu && !VID.nuevo(); $('go').textContent = s ? 'Seguir' : 'Jugar'; $('otra').hidden = !s; }
 function sigue() { GAME.menu = GAME.paused = false; $('menu').hidden = true; $('hud').hidden = false; document.body.classList.remove('enmenu'); touches.clear(); IN.kb = {}; clock.getDelta(); if (SFX.ctx && SFX.ctx.state === 'suspended') SFX.ctx.resume(); sfxUpdate(); PANT.entra(); }
-$el('otra').onclick = () => { deNuevo(); $('go').onclick(); };
+$el('otra').onclick = () => { if (window.__PDA && PARTIDA.quieto()) return; deNuevo(); $('go').onclick(); };
 function deNuevo() { GAME.menu = GAME.paused = GAME.running = false; document.body.classList.remove('enmenu'); beginShore(); goTxt(); }
 addEventListener('keydown', e => { if (!GAME.menu) return; if (e.code === 'Escape' && !VID.nuevo()) sigue(); if (!/INPUT|TEXTAREA/.test(e.target.tagName || '')) e.stopImmediatePropagation(); }, true);
 // la cámara y los mandos, ya en su sitio antes de enseñarlos: si no, por un momento salía la barra del kite y la cámara venía desde lejos
@@ -92,10 +94,12 @@ function salen() {
   hud(); drawSticks(); SALIDA.tick(); RUMBO.tick(0); drawMap(); $('hud').hidden = false; MENUS.mira();
 }
 $el('go').onclick = () => {
+  if (window.__PDA && PARTIDA.espera()) { PARTIDA.abre('sala'); return; }   // en la sala de una partida se empieza todos a la vez
   if (!$('nick').value.trim()) {   // sin nombre no se entra: lo ven los demás encima de tu personaje
     const r = $('nick').closest('.nickrow'); r.classList.remove('falta'); void r.offsetWidth; r.classList.add('falta'); $('nick').placeholder = 'Pon tu nombre para entrar'; $('nick').focus(); return;
   }
   if (GAME.menu) { if (!VID.nuevo()) { sigue(); return; } deNuevo(); }
+  if (!deNuevo.ya) TELON.echa(); deNuevo.ya = true;   // solo la primera vez: después ya está todo preparado
   sfxInit(); if (SFX.ctx && SFX.ctx.state === 'suspended') SFX.ctx.resume();
   $('menu').hidden = true; GAME.running = true; GAME.paused = false;
   try { roomJoinOrCreate(); } catch (e) {}
@@ -135,14 +139,25 @@ function setRider(n) {
   const h = RIDERS[n]; if (!h) return;
   if (HUMAN && HUMAN !== h) body.remove(HUMAN.root);
   HUMAN = h; body.add(h.root);
-  $('modeLbl').textContent = (WK.none ? 'EN LA PLAYA' : MODES[GAME.mode].name) + ' · ' + RNAMES[n].toUpperCase(); if (!WK.none && surfB()) $('modeLbl').textContent = 'SURF · ' + RNAMES[n].toUpperCase();
+  $('modeLbl').textContent = (WK.none ? 'EN LA PLAYA' : MODES[GAME.mode].name) + ' · ' + RNAMES[n].toUpperCase(); if (!WK.none && (surfB() || foilE())) $('modeLbl').textContent = (foilE() ? 'ELECTROFOIL · ' : 'SURF · ') + RNAMES[n].toUpperCase();
   gearSum();
 }
 document.querySelectorAll('#riders .opt').forEach(b => b.onclick = () => setRider(b.dataset.r));
 setRider(RIDER_NAME);
 // la cara, en alta definición: ocupa muy poco en la textura del cuerpo, así que lleva la suya encima (cara-<id>.jpg)
+const CARAS = {};   // una por foto, para todos los que la llevan: si cada personaje carga la suya, el iPhone se queda sin memoria y se cierra
+function laCara(id) {
+  if (CARAS[id]) return CARAS[id];
+  const kc = { value: 0 }, x = new T.TextureLoader().load('cara-' + id + '.jpg?v=1', () => {
+    if (FLOJO) encogeDibujo(x);
+    kc.value = 1;
+  }, undefined, () => { delete CARAS[id]; });
+  x.colorSpace = T.SRGBColorSpace;
+  x.anisotropy = 8;
+  return CARAS[id] = { kc, x };
+}
 function faceSkin(sc, id) {
-  const kc = { value: 0 }, x = new T.TextureLoader().load('cara-' + id + '.jpg?v=1', () => { kc.value = 1; }); x.colorSpace = T.SRGBColorSpace; x.anisotropy = 8;
+  const { kc, x } = laCara(id);
   sc.traverse(o => { if (!o.isMesh || o.material.name !== 'piel') return; const m = o.material = o.material.clone(); m.name = 'piel'; m.roughness = 0.62;
     m.onBeforeCompile = s => { s.uniforms.tCara = { value: x }; s.uniforms.kCara = kc; s.fragmentShader = 'uniform sampler2D tCara; uniform float kCara;\n' + s.fragmentShader.replace('#include <map_fragment>', `vec3 dc0 = diffuseColor.rgb;
       #include <map_fragment>
@@ -165,7 +180,7 @@ function finCarga(puede, todos, por = '') {
   if (por) l.append(' (' + por + ')');
 }
 async function montaModelos() {
-  const [gj, gd] = await Promise.all([loadGLB('rider1.glb?v=1', 2.8e6), loadGLB('rider2.glb?v=1', 3.5e6), BAN_P, CHICAS.antes(RIDER_NAME)]);
+  const [gj, gd] = await Promise.all([loadGLB('rider1.glb?v=2', 1.54e6), loadGLB('rider2.glb?v=2', 1.44e6), BAN_P, CHICAS.antes(RIDER_NAME)]);
   const hj = gj && setupHuman(gj), hd = gd && setupHuman(gd);
   if (hj) { faceSkin(hj.sc, 'kai'); hj.sc.traverse(o => { if (o.isMesh && /^(dilatacion|ceja_|cartilago)/.test(o.name)) o.visible = false; }); }
   if (hj) hj.sc0 = T.SkeletonUtils.clone(hj.sc);   // una copia sin posturas, para vestir a los demás

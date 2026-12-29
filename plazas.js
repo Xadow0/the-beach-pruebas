@@ -422,6 +422,8 @@ const PLAZAS = (() => {
       terraza(Z, e, a, b, tipo, y);
     }
     ROTONDAS.pon(zona);
+    CENTRO.pon(zona);
+    ESQUINA.pon(zona);
     velas();
     rojo();
     quioscos();

@@ -80,22 +80,36 @@ const REM = (() => {
 
   // la bola se pone lo último, cuando cada uno tiene ya sus piezas
   const bolaDe = c => -(c === JEEP ? c.K.l + 0.26 : c.K.l + 0.16);
-  for (const c of TUG) {
+  const ponBola = c => {
     const x = bolaDe(c);
     malla([bar([x + 0.4, BOLA - 0.1, 0], [x, BOLA - 0.1, 0], 0.03, NEG), bar([x, BOLA - 0.1, 0], [x, BOLA - 0.02, 0], 0.016, ALU), [new T.SphereGeometry(0.036, 14, 10), 0xe6eaec, [x, BOLA, 0]]], c.m.g);
-  }
+  };
+  TUG.forEach(ponBola);
 
   const lleva = c => { const i = CARS.indexOf(c); return L.find(x => x.tug === i) || null; };
   const mio = c => CAR === c && inCar(), punta = x => [x.x + Math.cos(x.h) * x.L, x.z + Math.sin(x.h) * x.L];
   const bola = c => { const b = bolaDe(c); return [c.x + Math.cos(c.h) * b, c.z + Math.sin(c.h) * b]; };
-  const cosa = x => x.c.K.zod ? 'la zodiac' : 'la moto';
+  const cosa = x => x.c.K.rampa ? 'la barca' : x.c.K.zod ? 'la zodiac' : 'la moto';
   // agua donde flota y desde la que todavía se hace pie
   const hondo = (x, z) => groundC(x, z) === G_.SEA && groundH(x, z) < -0.68 && !solidAt(x, z, 'moto');
-  const orilla = x => nearestSpot(x.x, x.z, hondo, 20, 1);
+  // en la rampa del Náutico vale la dársena, pero solo con el remolque ya metido en la rampa
+  const RA = MAR.ra, enRampa = x => { const d = (x.x - RA.o[0]) * RA.n[0] + (x.z - RA.o[1]) * RA.n[1]; return d > 2.4 && d < 14 && Math.hypot(x.x - RA.o[0] - RA.n[0] * d, x.z - RA.o[1] - RA.n[1] * d) < 4; };
+  const pie = () => [RA.o[0] + RA.n[0] * (RA.l + 4.5), RA.o[1] + RA.n[1] * (RA.l + 4.5)];
+  const orilla = x => enRampa(x) ? pie() : groundC(x.x, x.z) === G_.QUAY ? null : nearestSpot(x.x, x.z, hondo, 20, 1);   // desde el muelle, no
   const libre = c => !c.who && !c.npc && !mio(c) && !(WK.ph === 'pass' && CAR === c);
   // la que no se puede coger andando: la lleva un coche o su remolque está lejos del mar
-  const atada = c => { const x = c.tr2; return !!(x && x.L && c.onT && (x.tug >= 0 || x.nuevo && !nearestSpot(c.x, c.z, hondo, 45, 4))); };
+  const atada = c => { const x = c.tr2; return !!(x && x.L && c.onT && (c.K.rampa || x.tug >= 0 || x.nuevo && !nearestSpot(c.x, c.z, hondo, 45, 4))); };
   const ocupa = c => { const x = c.tr2; return !!(x && x.L && (x.tug >= 0 || x.va || x.nuevo)); };
+
+  // ---- para quien los recoge (arrastre.js y recoge.js)
+  const atareada = c => { const x = c.tr2; return !!(x && x.L && (x.tug >= 0 || x.va || x.nuevo && c.onT)); };   // con su remolque o a medio subir
+  const lejos = c => { const x = c.tr2; return !!(x && x.nuevo && (x.tug >= 0 || Math.hypot(x.x - x.home.x, x.z - x.home.z) > 2.5)); };   // primero vuelve el remolque
+  function ata(x, i) { Object.assign(x, { tug: i, f: [x.x, x.z, x.h], k: 0, eje: null, pt: null }); marca_(x); }
+  function aCasa(x) {   // el remolque a su sitio y, si la lleva encima, la barca o la moto también
+    const c = x.c, H = x.home, n = (c.n || 0) + 1;
+    if (c.onT) { motoHome([c]); c.n = n; }
+    Object.assign(x, { x: H.x, z: H.z, h: H.h, tug: -1, va: null, n: x.n + 1 });
+  }
 
   // ---- enganchar y soltar
   function cerca() {   // el remolque suelto más a mano del coche que llevas
@@ -137,7 +151,7 @@ const REM = (() => {
     c.v = c.st = 0;
     if (S.b === 1) {
       c.onT = false;
-      x.va = { t: 0, baja: true, p: S.p, h: seaward(...S.p) };
+      x.va = { t: 0, baja: true, p: S.p, h: enRampa(x) ? Math.atan2(RA.n[1], RA.n[0]) : seaward(...S.p) };
       sfxSplash(0.4);
     } else x.va = { t: 0, p: [c.x, c.z], h: c.h };
     S.t = 0;
@@ -163,12 +177,21 @@ const REM = (() => {
     c.onT = true;
     c.fold = 1;
     sfxThump(80, 0.4, 0.16);
-    say((c.K.zod ? 'ZODIAC' : 'MOTO') + ' EN EL REMOLQUE', 'clean', 1.8);
+    say((c.K.rampa ? 'BARCA' : c.K.zod ? 'ZODIAC' : 'MOTO') + ' EN EL REMOLQUE', 'clean', 1.8);
   }
 
   // ---- detrás del coche: el enganche va en la bola y las ruedas ruedan hacia donde apuntan, sin irse de lado. Con eso sale solo lo de verdad:
   //      marcha atrás el remolque se va al lado contrario del volante, hay que contravolantear y, si te pasas, hace la tijera (TOPE) y toca ir adelante
   const TOPE = 1.15, ATRAS = 2.3;
+  // el tope de la rampa del Náutico: marcha atrás, el eje no pasa del final de la losa ni se sale por los lados o por el canto del muelle
+  const FIN = 7.8;
+  function sinSuelo(px, pz, h) {
+    if (Math.hypot(px - RA.o[0], pz - RA.o[1]) > 60) return false;
+    return [-0.75, 0.75].some(s => {
+      const X = px - Math.sin(h) * s, Z = pz + Math.cos(h) * s;
+      return marAt(X, Z) === 1 || (X - RA.o[0]) * RA.n[0] + (Z - RA.o[1]) * RA.n[1] > FIN && marAt(X, Z) === 2 && MAR.ram(X, Z) < 1;
+    });
+  }
   function sigue(x, dt) {
     const c = CARS[x.tug], [a, b] = bola(c), e = x.eje || [x.x, x.z], v = Math.abs(c.v);
     let g = angDiff(c.h, Math.atan2(b - e[1], a - e[0]));
@@ -182,6 +205,19 @@ const REM = (() => {
     if (!mio(c) && x.hr) g += angDiff(g, angDiff(c.h, x.hr)) * clamp(dt * 5, 0, 1);   // el de otro, como lo ve él
     g = clamp(g, -TOPE, TOPE);
     const h = c.h + g, px = a - Math.cos(h) * x.L, pz = b - Math.sin(h) * x.L;
+    if (mio(c) && x.k >= 1) {
+      if (c.v < 0 && x.firme && sinSuelo(px, pz, h)) {   // se queda donde estaba; hacia delante sale
+        const q = x.firme;
+        if (c.v < -0.5) sfxThump(90, 0.35, 0.14);
+        [c.x, c.z, c.h] = q.c;
+        c.vh = c.h;
+        c.v = 0;
+        [x.x, x.z] = x.eje = q.e.slice();
+        x.h = q.h;
+        return;
+      }
+      x.firme = { c: [c.x, c.z, c.h], e: [px, pz], h };
+    } else x.firme = null;
     x.eje = [px, pz];
     x.k = Math.min(1, x.k + Math.max(dt, 0) / 0.9);
     const k = ease(x.k), f = x.f;
@@ -311,7 +347,7 @@ const REM = (() => {
       const c = x.c;
       if (c.onT) { S.p = orilla(x); S.b = S.p ? 1 : 0; } else if (libre(c) && Math.hypot(c.x - x.x, c.z - x.z) < 16) S.b = 2;
     }
-    const t1 = S.a === 1 ? 'ENGANCHAR REMOLQUE' : 'SOLTAR REMOLQUE', t2 = S.b === 1 ? 'ECHAR AL AGUA' : S.x && S.x.c.K.zod ? 'RECOGER LA ZODIAC' : 'RECOGER LA MOTO';
+    const t1 = S.a === 1 ? 'ENGANCHAR REMOLQUE' : 'SOLTAR REMOLQUE', t2 = S.b === 1 ? 'ECHAR AL AGUA' : S.x && S.x.c.K.zod ? 'RECOGER ' + (S.x.c.K.rampa ? 'LA BARCA' : 'LA ZODIAC') : 'RECOGER LA MOTO';
     if (b1.textContent !== t1) b1.textContent = t1;
     if (b2.textContent !== t2) b2.textContent = t2;
     b1.style.display = S.a ? 'block' : 'none';
@@ -325,7 +361,7 @@ const REM = (() => {
       if (c) {   // si se lo lleva la policía, o quien recoge los coches tirados, el remolque se queda
         const d = x.pt ? Math.hypot(c.x - x.pt[0], c.z - x.pt[1]) : 0;
         x.pt = [c.x, c.z];
-        if (!c.who && !mio(c) && (Math.abs(c.v) > 1.5 && !c.used || c.npc || d > 10 || RCG.L.some(q => q.c === c && q.v))) suelta(x); else sigue(x, dt);
+        if (!c.who && !mio(c) && (Math.abs(c.v) > 1.5 && !c.used || c.npc || d > 10 || RCG.L.some(q => q.c === c && q.v && q.v.rem !== x))) suelta(x); else sigue(x, dt);
       } else x.pt = x.eje = null;
       if (x.va) viaje(x, dt);
       pinta(x, dt);
@@ -339,7 +375,27 @@ const REM = (() => {
     landAt(...(nearestSpot(PX + 3.5, PZ + 9, canWalk, 40) || [PX, PZ + 9]));
     WK.cy = R.h = Math.atan2(PZ - R.z, PX - 1 - R.x);
   }
-  return { L, TUG, S, C, camara, otraCam, zod, moto, tras, net, atada, ocupa, lleva, engancha, suelta, engancharOSoltar, agua, mira, llega, PX, PZ };
+  // ---- los que se añaden después, siempre al final de las listas (rampa.js)
+  const sueltos = [zod, moto], asienta = c => { const C = CAR; CAR = c; settleCar(-1); CAR = C; };
+  function mas(home, K, m) {
+    const c = pon(home, K, m, { L: 3.05, alto: 0.52, an: 1.08, r: 0.3, col: ZINC, zod: true }), x = c.tr2;
+    Object.assign(x, { i: L.length, tug: -1, n: 0, k: 1, sol: 0, giro: 0, va: null });
+    L.push(x);
+    sueltos.push(c);
+    asienta(c);
+    pinta(x, -1);
+    RCG.L.push({ c, i: CARS.indexOf(c), casa: home, sol: 0, rem: true });
+    return c;
+  }
+  function masQuad(q) {
+    CARS.push(q);
+    TUG.push(q);
+    ponBola(q);
+    asienta(q);
+    RCG.L.push({ c: q, i: CARS.indexOf(q), casa: { x: q.x, z: q.z, h: q.h }, sol: 0 });
+  }
+  for (const x of nuevo) RCG.L.push({ c: x.c, i: CARS.indexOf(x.c), casa: x.home, sol: 0, rem: true });
+  return { mas, masQuad, sueltos, enRampa, ata, desata: suelta, aCasa, atareada, lejos, bolaDe, L, TUG, S, C, camara, otraCam, zod, moto, tras, net, atada, ocupa, lleva, engancha, suelta, engancharOSoltar, agua, mira, llega, PX, PZ };
 })();
 window.__REM = REM;
 PLACES.push(['Remolques de Canet', REM.PX + 3.5, REM.PZ + 9, REM.llega]);

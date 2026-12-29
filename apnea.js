@@ -1,20 +1,24 @@
 'use strict';
 // =====================================================================================
-//  A PULMÓN: siempre que nadas tienes BAJAR; te pones unas gafas de bucear (con la ropa de tu personaje) y aguantas un minuto. También desde la tabla, si estás parado: BUCEAR.
+//  A PULMÓN: siempre que nadas tienes BAJAR (y ya abajo, el círculo de palanca-agua.js); te pones unas gafas de bucear (con la ropa de tu personaje) y aguantas un minuto y medio. También desde la tabla, si estás parado: BUCEAR.
 //  Arriba se nada como siempre (barcos.js), viendo el mar por fuera: aquí solo está lo de debajo y el paso de un lado al otro (on.fu: la cámara va por encima; on.ab: ya se ve el fondo).
 //  El fondo se monta alrededor de donde estés (rocas, posidonia, peces) y junto al Pantalán salen sus pilares, con mejillones y peces alrededor.
 //  Se dibuja en la escena de fondo.js en lugar de la playa, así que no cuesta más que lo de arriba. Los barcos cercanos se ven por debajo.
 //  WK.ph === 'apnea'. En on: x, y, z del cuerpo · h rumbo (avanza hacia sin h, cos h) · p cabeceo · cy, cp hacia dónde miras · tab si has venido con la tabla
 // =====================================================================================
 const APN = (() => {
-  const AIRE = 60, SITIO = 2, FLOTA = 0.42, LARGO = 58;
+  const AIRE = 90, SITIO = 2, FLOTA = 0.42, LARGO = 58;
   const on = { v: false, tab: false, x: 0, y: 0, z: 0, h: 0, p: 0, cy: 0, cp: 0, vx: 0, vy: 0, vz: 0, k: 0, air: AIRE, ah: 0, up: false, dn: false, sub: false, t: 0, lejos: 0, fu: false, ab: false, zam: 0 };
   const hz = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5; return v - Math.floor(v); };
 
   // =====================================================================================
   //  EL FONDO: el mismo para todos, porque sale de las coordenadas
   // =====================================================================================
-  const base = (x, z) => { const g = marAt(x, z) === 3 ? -3 : groundH(x, z); return g - 6 * smooth(70, 520, shoreZ(x) - z) * smooth(-1.9, -2.8, g); };   // hasta 9 m, mar adentro
+  const [MEDIO, LEJOS] = [600, 1200].map(u => { const p = pw(u, 0); return shoreZ(p[0]) - p[1]; });   // de la orilla a la mitad del Pantalán y a su punta
+  function base(x, z) {   // 8 m a la altura de la mitad del Pantalán y 16 en la punta
+    const g = marAt(x, z) === 3 ? -3 : groundH(x, z), d = shoreZ(x) - z;
+    return g - (5 * clamp((d - 70) / (MEDIO - 70), 0, 1) + 8 * clamp((d - MEDIO) / (LEJOS - MEDIO), 0, 1)) * smooth(-1.9, -2.8, g);
+  }
   const CEL = 25;
   function macizos(x, z, r) {   // los que caen cerca: x, z, radio, altura
     const L = [], a = Math.floor((x - r) / CEL), b = Math.floor((x + r) / CEL), c = Math.floor((z - r) / CEL), d = Math.floor((z + r) / CEL);
@@ -64,6 +68,7 @@ const APN = (() => {
       L.forEach((q, i) => { if (i % 5 !== 2) return; const x = q[0] - S.X + 3 * hz(i, 1) - 1.5, z = q[1] - S.Z + 3 * hz(i, 2) + 1.5; V.push({ x, y: S.H(x, z) + 0.12, z, ry: hz(i, 3) * TAU, rz: 0.12 * hz(i, 4), s: [0.5 + 2.4 * hz(i, 5), 0.3, 0.5 + hz(i, 6)], c: hz(i, 7) > 0.5 ? 0x6b4a36 : 0x8a8272 }); });
       if (V.length) K.add(K.tinta(new T.BoxGeometry(1, 1, 1, 3, 1, 2), 0xffffff), K.LAM({ gr: 2 }), V);
     },
+    () => ANFORA.pon(S, K),   // la de la partida, si cae por aquí
   ];
   function peces(S, F) {   // pocos y cerca: alrededor de los pilares, si los hay, y encima de las rocas
     const N = F.N, H = S.H, Q = (S.pil || []).filter((q, i) => i % 3 === 0).map(q => [q[0] - S.X, q[1] - S.Z]).sort((a, b) => Math.hypot(...a) - Math.hypot(...b)), en = (x, z, u) => lerp(H(x, z), 0, u);
@@ -73,7 +78,14 @@ const APN = (() => {
     F.ban('salp', F.salp, N(44), 0.2, 0.3, bajito(H, 13, 11, -0.06, 1, 0.3), [2.4, 0.5, 2.4], 0.2);
     F.ban('sard', F.sard, N(170), 0.1, 0.14, bajito(H, 17, 14, 0.07, 3, 0.62), [3, 0.7, 3], 0.42, { pez: [0.06, 5, 14] });
     if (H(0, 0) < -4.5) F.ban('barr', F.barr, N(14), 0.6, 0.85, bajito(H, 20, 18, 0.06, 5, 0.6), [3.4, 0.7, 3.4], 0.18, { pez: [0.035, 4, 5] });
+    // los bancos de pesca: doradas cerca del fondo, llampugas arriba y, donde cubre de verdad, atunes
+    if (H(0, 0) < -2.8) F.ban('dora', F.dora, N(14), 0.34, 0.52, capa(H, 9, 12, -0.05, 2, -5), [2.4, 0.7, 2.4], 0.14, { pez: [0.045, 5, 6] });
+    if (H(0, 0) < -4) F.ban('llam', F.llam, N(11), 0.65, 1, capa(H, 16, 13, 0.09, 4, -2.4), [2.8, 0.6, 2.8], 0.2, { pez: [0.05, 4.5, 7] });
+    if (H(0, 0) < -6.5) F.ban('atun', F.atun, N(7), 1.15, 1.65, capa(H, 23, 20, -0.1, 0, -6), [3.6, 0.9, 3.6], 0.16, { pez: [0.03, 4, 8] });
   }
+  const capa = (H, a, b, w, f, y) => (t, o) => {   // da vueltas a esa profundidad, o a un metro de la arena si no hay tanta
+    const q = w * t + f; o.x = a * Math.cos(q); o.z = b * Math.sin(q); o.y = Math.min(-0.9, Math.max(H(o.x, o.z) + 1, y)); return o;
+  };
   const bajito = (H, a, b, w, f, u) => (t, o) => { const q = w * t + f; o.x = a * Math.cos(q); o.z = b * Math.sin(q); o.y = lerp(H(o.x, o.z), 0, u); return o; };   // da vueltas a media agua, haya la que haya
 
   const mar = (x, z) => { const m = marAt(x, z); return m ? m === 1 : !COMPLEJO.piscina(x, z) && groundC(x, z) === G_.SEA; };   // el mar abierto y la dársena
@@ -89,13 +101,20 @@ const APN = (() => {
   //  LOS BOTONES
   // =====================================================================================
   const crea = (id, tag, html = '') => { const e = document.createElement(tag); e.id = id; e.hidden = true; e.innerHTML = html; document.body.append(e); return e; };
-  const velo = crea('apVelo', 'div'), btn = crea('bApn', 'button', 'BUCEAR'), gota = crea('apGota', 'div'), gas = crea('apGas', 'div', '<i><u></u></i><div><b>60</b><span></span></div>'), ver = crea('apVer', 'div', '<button data-v="1">▲<small>SUBIR</small></button><button data-v="-1">▼<small>BAJAR</small></button>');
+  const velo = crea('apVelo', 'div'), btn = crea('bApn', 'button', 'BUCEAR'), gota = crea('apGota', 'div'), gas = crea('apGas', 'div', '<i><u></u></i><div><b>1:30</b><span></span></div>'), ver = PROFUNDO.crea('apVer', on), baja = crea('apBaja', 'button', '▼<small>BAJAR</small>');
   velo.hidden = gota.hidden = false;
   const agua = () => { gota.classList.remove('va'); void gota.offsetWidth; gota.classList.add('va'); };   // el agua que pasa por delante al cruzar
-  for (const b of ver.children) {
-    const k = +b.dataset.v > 0 ? 'up' : 'dn', s = v => e => { e.preventDefault(); e.stopPropagation(); if (v) try { b.setPointerCapture(e.pointerId); } catch (q) {} on[k] = v; b.classList.toggle('on', v); if (v && k === 'dn' && !on.v && !GAME.paused) entra(); };
-    b.addEventListener('pointerdown', s(true)); b.addEventListener('pointerup', s(false)); b.addEventListener('pointercancel', s(false)); b.addEventListener('contextmenu', e => e.preventDefault());
-  }
+  // nadando por arriba solo hay BAJAR. Al entrar deja de verse, pero sigue ahí hasta que levantes el dedo: si no, se perdería la pulsación
+  const pulsa = v => e => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (v) try { baja.setPointerCapture(e.pointerId); } catch (q) {}
+    on.dn = v;
+    if (v && !on.v && !GAME.paused) entra();
+  };
+  baja.addEventListener('pointerdown', pulsa(1));
+  for (const n of ['pointerup', 'pointercancel']) baja.addEventListener(n, pulsa(0));
+  baja.addEventListener('contextmenu', e => e.preventDefault());
   const TK = { Space: 'up', KeyC: 'dn', ControlLeft: 'dn' };
   addEventListener('keydown', e => {
     if (!GAME.running || e.target.closest('input')) return;
@@ -126,8 +145,8 @@ const APN = (() => {
     if (tab) sueltaTabla();
     Object.assign(on, { v: true, tab, x, z, y: surfaceH(x, z, GAME.t) - FLOTA, h, p: tab ? -0.4 : 0.1, cy, cp: -0.3, vx: Math.sin(h) * v0, vy: 0, vz: Math.cos(h) * v0, k: v0, ah: 0, up: false, sub: false, t: 0, lejos: 0, fu: true, ab: false, zam: 1.5 });
     Object.assign(WK, { near: false, car: false, item: null, ns: null, ps: null, press: true, pe: true, look, sp: 0, cr: 0, mix: 1 }); setPh('apnea'); AG.sitio(SITIO);
-    body.visible = false; document.body.classList.add('buz', 'apn'); ver.hidden = gas.hidden = false; ver.classList.remove('nado'); btn.hidden = true; btn.style.display = 'none'; CAM.pos.copy(camera.position); sfxSplash(0.4);
-    if (!entra.ya) { entra.ya = true; say('A PULMÓN<small>aguantas un minuto · mantén SUBIR para salir</small>', 'info', 2.4); } return true;
+    body.visible = false; document.body.classList.add('buz', 'apn'); ver.hidden = gas.hidden = false; baja.classList.add('ido'); btn.hidden = true; btn.style.display = 'none'; CAM.pos.copy(camera.position); sfxSplash(0.4);
+    if (!entra.ya) { entra.ya = true; say('A PULMÓN<small>aguantas un minuto y medio · el círculo de SUBIR te saca</small>', 'info', 2.4); } return true;
   }
   function limpia() {
     if (!on.v) return; on.v = on.up = on.dn = on.fu = on.ab = false; body.visible = true; document.body.classList.remove('buz', 'apn'); ver.hidden = gas.hidden = true; velo.style.opacity = 0; if (YO) YO.o.visible = false; devuelve();
@@ -141,7 +160,7 @@ const APN = (() => {
   function vuelve() {   // nadando a la tabla, y se sube (pantalan.js)
     if (!tabla()) return;
     const [u, v] = pl(WK.gear.x, WK.gear.z), [, w] = pl(R.x, R.z);
-    Object.assign(PL, { on: true, L: LADS[0], moto: false, wet: true, near: null, lean: 0, edge: null, th: Math.PI / 2, craft: null, way: [[u + 0.4, v + (w > v ? 0.75 : -0.75)]], left: 0, wt: 0 });
+    Object.assign(PL, { on: true, L: LADS[0], moto: false, libre: false, wet: true, near: null, lean: 0, edge: null, th: Math.PI / 2, craft: null, way: [[u + 0.4, v + (w > v ? 0.75 : -0.75)]], left: 0, wt: 0 });
     Object.assign(WK, { press: true, camT: 9, cp: 0.24 }); setPh('pier'); setPl('back');
   }
 
@@ -158,46 +177,57 @@ const APN = (() => {
     for (const c of CASCO) if (c.g.visible && c.dentro(on.x, on.z) && on.y > -c.cala - 0.4) { on.y = -c.cala - 0.4; if (on.vy > 0) on.vy = 0; }
   }
   function pulmon(bajo) {
-    const e = gas.children; e[1].children[0].textContent = Math.ceil(on.air) + ' s'; e[1].children[1].textContent = bajo ? Math.max(1, Math.round(-on.y)) + ' m de fondo' : 'respirando'; e[0].firstChild.style.height = (on.air / AIRE * 100).toFixed(0) + '%'; gas.classList.toggle('rojo', on.air < 20);
+    const e = gas.children; e[1].children[0].textContent = `${Math.floor(Math.ceil(on.air) / 60)}:${String(Math.ceil(on.air) % 60).padStart(2, '0')}`; e[1].children[1].textContent = bajo ? Math.max(1, Math.round(-on.y)) + ' m de fondo' : 'respirando'; e[0].firstChild.style.height = (on.air / AIRE * 100).toFixed(0) + '%'; gas.classList.toggle('rojo', on.air < 20);
   }
   function step(dt) {
+    if (FUSIL.S.f === 6) {   // enseñando el pez (fusil-captura.js)
+      on.t += dt; WK.t += dt; on.air = Math.min(AIRE, on.air + 16 * dt); velo.style.opacity = 0;
+      if ((step.n = (step.n || 0) + 1) % 6 === 0) pulmon(false);
+      if (!CAPTURA.flota(on, dt)) sal();
+      return;
+    }
     on.t += dt; WK.t += dt; const S = AG.act(), k = IN.kb, ys = surfaceH(on.x, on.z, GAME.t), cx = clamp(IN.R.x + (k.KeyE ? 1 : 0) - (k.KeyQ ? 1 : 0), -1, 1), cy = clamp(IN.R.y + (k.KeyR ? 1 : 0) - (k.KeyF ? 1 : 0), -1, 1);
-    const ix = clamp(IN.L.x + (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0), -1, 1), iy = clamp(IN.L.y + (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0), -1, 1), pr = IN.btn.jump || k.ShiftLeft || k.ShiftRight, dn = on.dn || on.zam > 0; on.zam -= dt;
+    const ix = clamp(IN.L.x + (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0), -1, 1), iy = clamp(IN.L.y + (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0), -1, 1), sube = CAPTURA.sube(), pat = PROFUNDO.patea(on, dt), pr = pat || IN.btn.jump || k.ShiftLeft || k.ShiftRight, dn = !sube && (on.dn || on.zam > 0); on.zam -= dt;
+    const ax = sube ? 0 : ix, ay = sube ? 0.25 : pat && iy > -0.3 ? 1 : iy; if (sube) on.cp += (0.4 - on.cp) * amort(dt, 2);   // con el pez en la mano, sube solo
     on.cy -= cx * 2 * dt; on.cp = clamp(on.cp + cy * 1.35 * dt, -1.25, 1.2); if (Math.abs(ix) > 0.2 && Math.abs(cx) < 0.05) on.cy -= ix * 0.95 * dt;
     const sin = on.ah > 0, arriba = on.y > ys - 0.85, plano = arriba && !dn, c = Math.cos(on.cp), fx = Math.sin(on.cy), fz = Math.cos(on.cy), q = plano ? 1 : c, rx = -fz, rz = fx;   // a flor de agua se nada en llano aunque mires abajo
-    let wx = fx * q * iy + rx * ix * 0.85, wy = (plano ? 0 : Math.sin(on.cp) * iy) + (on.up || sin ? 0.9 : 0) - (dn && !sin ? on.zam > 0 ? 1.6 : 0.9 : 0), wz = fz * q * iy + rz * ix * 0.85; const l = Math.hypot(wx, wy, wz), V = sin ? 1.9 : pr ? 2.9 : 1.9; if (l > 1) { wx /= l; wy /= l; wz /= l; }
-    const flo = plano || arriba && wy > -0.3 ? 1.6 * (ys - FLOTA - on.y) : dn || wy < -0.2 ? 0 : 0.12, g = clamp(dt * 1.9, 0, 1); on.vx = lerp(on.vx, wx * V, g); on.vy = lerp(on.vy, wy * V + flo, g); on.vz = lerp(on.vz, wz * V, g); on.x += on.vx * dt; on.y += on.vy * dt; on.z += on.vz * dt;
+    let wx = fx * q * ay + rx * ax * 0.85, wy = (plano ? 0 : Math.sin(on.cp) * ay) + 0.9 * (sin || sube ? 1 : +on.up) - (dn && !sin ? on.zam > 0 ? 1.6 : 0.9 * on.dn : 0), wz = fz * q * ay + rz * ax * 0.85; const l = Math.hypot(wx, wy, wz), V = sube ? 3.1 : sin ? 1.9 : pr ? 2.9 : 1.9; if (l > 1) { wx /= l; wy /= l; wz /= l; }
+    const flo = plano || arriba && wy > -0.3 ? 1.6 * (ys - FLOTA - on.y) : dn || wy < -0.2 || on.y < AG.suelo(on.x, on.z) + 1.2 ? 0 : 0.12, g = clamp(dt * 1.9, 0, 1); on.vx = lerp(on.vx, wx * V, g); on.vy = lerp(on.vy, wy * V + flo, g); on.vz = lerp(on.vz, wz * V, g); on.x += on.vx * dt; on.y += on.vy * dt; on.z += on.vz * dt;
     if (S) {
       choca(); const dx = on.x - S.X, dz = on.z - S.Z, r = Math.hypot(dx, dz);
       if (r > LARGO + 6) { const f = (r - LARGO - 6) * dt * 1.2; on.x -= dx / r * f; on.z -= dz / r * f; if ((on.lejos -= dt) < 0) { on.lejos = 9; nota('SUBE A RESPIRAR', 'desde arriba sigues nadando más lejos', 2.6); } }
       if (!mar(on.x, on.z) || groundH(on.x, on.z) > -1.2) { on.x -= on.vx * dt * 1.6; on.z -= on.vz * dt * 1.6; on.vx *= 0.5; on.vz *= 0.5; if (!marAt(on.x, on.z) && groundH(on.x, on.z) > -0.95) { sal(); return; } }
     }
     if (on.y > ys - FLOTA) { on.y = ys - FLOTA; if (on.vy > 0) on.vy = 0; }
-    const hl = Math.hypot(on.vx, on.vz), v = on.k = Math.hypot(hl, on.vy); if (hl > 0.15) on.h += clamp(angDiff(on.h, Math.atan2(on.vx, on.vz)), -3 * dt, 3 * dt); on.p = lerp(on.p, on.fu && !dn ? 0.75 : v > 0.25 ? clamp(Math.atan2(on.vy, hl), -1.45, 1.4) : 0.1, clamp(dt * 2.6, 0, 1));
-    // ---- el aire: un minuto a pulmón; arriba se recupera en unos segundos
+    const hl = Math.hypot(on.vx, on.vz), v = on.k = Math.hypot(hl, on.vy); if (FUSIL.va()) on.h += angDiff(on.h, on.cy) * clamp(dt * 6, 0, 1); else if (hl > 0.15) on.h += clamp(angDiff(on.h, Math.atan2(on.vx, on.vz)), -3 * dt, 3 * dt); on.p = lerp(on.p, FUSIL.S.on ? on.cp * (FUSIL.S.cam === 1 ? 1 : 0.8) : on.fu && !dn ? 0.75 : v > 0.25 ? clamp(Math.atan2(on.vy, hl), -1.45, 1.4) : 0.1, clamp(dt * 2.6, 0, 1));
+    // ---- el aire: un minuto y medio a pulmón; arriba se recupera en unos segundos
     const bajo = on.y < ys - 0.95;
     if (bajo !== on.sub) { on.sub = bajo; if (!bajo && on.t > 1) { sfxSplash(0.3); sfxBurst(0.7, 1400, 2600, 0.06); if (YO) BUC.boca(YO, 14); } }
     if (!bajo) on.air = Math.min(AIRE, on.air + 16 * dt);
-    else if (!sin) {
+    else if (!sin && !sube) {
       const a = on.air; on.air = Math.max(0, a - dt); for (const [n, x] of [[20, 'QUEDAN 20 SEGUNDOS'], [8, '¡SUBE YA!']]) if (a > n && on.air <= n) { nota(x, n > 9 ? 've subiendo a respirar' : '', 1.8); sfxThump(180, 0.3, 0.25); if (navigator.vibrate) try { navigator.vibrate([80, 60, 80]); } catch (e) {} }
       if (!on.air) { on.ah = 0.01; nota('¡SIN AIRE!', 'subes a respirar', 2.4); if (YO) BUC.boca(YO, 40); }
       if (YO && Math.random() < dt * 0.5) BUC.boca(YO, 2);
-    } else on.ah += dt;
+    } else if (sin) on.ah += dt;
     velo.style.opacity = !bajo ? 0 : sin ? clamp(0.4 + on.ah / 6, 0, 0.85).toFixed(2) : on.air < 14 ? (0.4 * (1 - on.air / 14)).toFixed(2) : 0;
     if ((step.n = (step.n || 0) + 1) % 6 === 0) pulmon(bajo);
     if (on.fu ? on.y < ys - 1 : on.y > ys - 0.8 && !dn) on.fu = !on.fu;
     Object.assign(R, { x: on.x, z: on.z, y: 0, h: Math.PI / 2 - on.h, v, turn: 0, yr: 0 }); RIDER.pos.set(on.x, 0, on.z); RIDER.state = 'walk'; if (WK.ks) WK.ks.p.y = surfaceH(WK.ks.p.x, WK.ks.p.z, GAME.t) - 0.05;
-    if (on.fu && !dn && !on.ab && on.y > ys - FLOTA - 0.2) sal();
+    if (on.fu && !dn && !on.ab && on.y > ys - FLOTA - 0.2 && !CAPTURA.luce(on)) sal();
   }
   function place(t) {   // el cuerpo de a pie no se ve: nada el del traje, en tick()
     const dt = clamp(t - wkLast, 0, 0.05); wkLast = t; riderRoot.position.set(on.x, on.y, on.z); riderRoot.rotation.set(0, -R.h, 0); inner.position.y = 0; trick.rotation.set(0, 0, 0); body.visible = false; riderRoot.updateMatrixWorld(true); placeGear(dt);
   }
+  // con el fusil, por encima del hombro derecho: así el cuerpo no tapa la mira
+  const hombro = (look, want, o) => { const x = -Math.cos(o.cy) * 0.62, z = Math.sin(o.cy) * 0.62; for (const v of [look, want]) { v.x += x; v.z += z; } look.y += 0.33; };
   function cam(dt) {
-    const port = camera.aspect < 1, want = wkT.a, look = wkT.b, c = Math.cos(on.cp), fx = Math.sin(on.cy) * c, fy = Math.sin(on.cp), fz = Math.cos(on.cy) * c, l = (CAM.mode % 2 ? 1.9 : port ? 3.7 : 3.2) + 0.12 * on.k, fov = port ? 74 : 62;
+    if (FUSIL.S.f === 6) return CAPTURA.retrato(on);
+    const port = camera.aspect < 1, want = wkT.a, look = wkT.b, c = Math.cos(on.cp), fx = Math.sin(on.cy) * c, fy = Math.sin(on.cp), fz = Math.cos(on.cy) * c, l = (FUSIL.S.on ? 2.1 : CAM.mode % 2 ? 1.9 : port ? 3.7 : 3.2) + 0.12 * on.k, fov = port ? 74 : 62;
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
-    const ola = surfaceH(CAM.pos.x, CAM.pos.z, GAME.t), techo = Math.min(-0.62, ola - 0.4); look.set(on.x + fx * 1.3, on.y + 0.1 + fy * 1.3, on.z + fz * 1.3); want.set(on.x - fx * l, on.y + 0.35 - fy * l, on.z - fz * l); if (on.fu) want.y = Math.max(want.y, ola + 1.1); else { AG.choca(want, 0.35); if (want.y > techo) want.y = techo; } engancha(on.x, on.z, CAM.pos, WK.look);
+    const ola = surfaceH(CAM.pos.x, CAM.pos.z, GAME.t), techo = Math.min(-0.62, ola - 0.4); look.set(on.x + fx * 1.3, on.y + 0.1 + fy * 1.3, on.z + fz * 1.3); want.set(on.x - fx * l, on.y + 0.35 - fy * l, on.z - fz * l); if (FUSIL.S.on) CAPTURA.encuadre(look, want, on);
+    if (on.fu) want.y = Math.max(want.y, ola + 1.1); else { AG.choca(want, 0.35); if (want.y > techo) want.y = techo; } engancha(on.x, on.z, CAM.pos, WK.look);
     if (CAM.pos.distanceTo(want) > 30 || !WK.look) { CAM.pos.copy(want); WK.look = look.clone(); }
-    CAM.pos.lerp(want, amort(dt, 5)); WK.look.lerp(look, amort(dt, 7)); if (on.ab && !on.fu) { if (CAM.pos.y > techo) CAM.pos.y = techo; const y = AG.suelo(CAM.pos.x, CAM.pos.z) + 0.3; if (CAM.pos.y < y) CAM.pos.y = Math.min(y, techo); }
+    CAM.pos.lerp(want, amort(dt, CAPTURA.prisa(5))); WK.look.lerp(look, amort(dt, CAPTURA.prisa(7))); if (on.ab && !on.fu) { if (CAM.pos.y > techo) CAM.pos.y = techo; const y = AG.suelo(CAM.pos.x, CAM.pos.z) + 0.3; if (CAM.pos.y < y) CAM.pos.y = Math.min(y, techo); }
     const ab = CAM.pos.y < ola - 0.02 || on.ab && !on.fu; if (ab !== on.ab) { on.ab = ab; agua(); if (ab) sfxBurst(0.5, 700, 180, 0.12); }   // cruza la superficie
     camera.position.copy(CAM.pos); camera.lookAt(WK.look);
   }
@@ -249,7 +279,7 @@ const APN = (() => {
     if (n % 10 === 0) {
       const v = puede(), b = v && enTabla(), a = nadando(); if (btn.hidden !== !b) { btn.hidden = !b; btn.style.display = b ? 'block' : 'none'; }
       if (v && !BUC.on.v) { monta(R.x, R.z); if (!YO || YO.ch !== RIDER_NAME) { if (YO) YO.o.removeFromParent(); YO = nuevo(RIDER_NAME); if (YO) YO.o.visible = false; } }   // se va preparando mientras decides
-      if (!on.v) { ver.hidden = !a; ver.classList.toggle('nado', a); gas.hidden = !a || on.air > AIRE - 0.5; if (!gas.hidden) pulmon(false); }
+      if (!on.v) { baja.hidden = !a; baja.classList.remove('ido'); gas.hidden = !a || on.air > AIRE - 0.5; if (!gas.hidden) pulmon(false); }
     }
     if (!on.v) {
       if (on.air < AIRE) on.air = Math.min(AIRE, on.air + 16 * dt);
@@ -259,7 +289,7 @@ const APN = (() => {
     }
     if (on.v) {
       if (YO && YO.ch !== RIDER_NAME) { YO.o.removeFromParent(); YO = null; } if (!YO) YO = nuevo(RIDER_NAME);
-      const ab = BUC.bajo(), Z = [[on.x, on.y, on.z]]; for (const id in OTROS) if (OTROS[id].o.visible) Z.push(OTROS[id].o.position.toArray());
+      const ab = BUC.bajo(), Z = [[on.x, on.y, on.z]]; for (const id in OTROS) if (OTROS[id].o.visible) Z.push(OTROS[id].o.position.toArray()); if (FUSIL.S.sus > 0) Z.push(FUSIL.S.p.toArray());
       if (YO) nada(YO, on, dt, t, ab); if (ab) cambia(); else devuelve(); if (ab) AG.tick(dt, Date.now() / 1000 % 86400, Z); AG.foco.position.set(on.x, on.y + 0.25, on.z); AG.foco.target.position.set(on.x + Math.sin(on.cy) * 6, on.y + Math.sin(on.cp) * 6, on.z + Math.cos(on.cy) * 6); AG.foco.target.updateMatrixWorld();
     } else if (YO) YO.o.visible = false;
     for (const id in OTROS) { const P = NET.peers[id]; if (!P || !P.st || !P.st.ap || performance.now() - P.seen > 6000) { OTROS[id].o.removeFromParent(); delete OTROS[id]; } }
@@ -267,7 +297,7 @@ const APN = (() => {
       const P = NET.peers[id], q = P.st && P.st.p && P.st.ap; if (!q || performance.now() - P.seen > 6000 || Math.hypot(q[0] - camera.position.x, q[2] - camera.position.z) > 200) continue;
       const D = OTROS[id] ||= nuevo(P.ch); if (!D) { delete OTROS[id]; continue; }
       const u = D.u ||= { x: q[0], y: q[1], z: q[2], h: q[3], p: q[4], k: q[5] }, g = clamp(dt * 6, 0, 1); if (Math.hypot(u.x - q[0], u.z - q[2]) > 9) Object.assign(u, { x: q[0], y: q[1], z: q[2] });
-      u.x = lerp(u.x, q[0], g); u.y = lerp(u.y, q[1], g); u.z = lerp(u.z, q[2], g); u.h += angDiff(u.h, q[3]) * g; u.p = lerp(u.p, q[4], g); u.k = q[5]; nada(D, u, dt, t, BUC.bajo());
+      u.x = lerp(u.x, q[0], g); u.y = lerp(u.y, q[1], g); u.z = lerp(u.z, q[2], g); u.h += angDiff(u.h, q[3]) * g; u.p = lerp(u.p, q[4], g); u.k = q[5]; nada(D, u, dt, t, BUC.bajo()); if (P.st.ob === FUSIL.K) FUSIL.sujeta(D, u.h, u.p); else FUSIL.guarda(D);
     }
   }
   // ---- para mirar el fondo sin bucear: la cámara del ancla (ancla.js)
@@ -275,7 +305,7 @@ const APN = (() => {
   function vista(dt, p) { const { x, z } = on; on.x = p.x; on.z = p.z; cambia(); on.x = x; on.z = z; AG.tick(dt, Date.now() / 1000 % 86400, [[p.x, p.y, p.z]]); AG.foco.position.copy(camera.position); AG.foco.target.position.copy(p); AG.foco.target.updateMatrixWorld(); }
   const r2 = v => Math.round(v * 100) / 100, net = () => on.v ? [r2(on.x), r2(on.y), r2(on.z), r2(on.h), r2(on.p), r2(on.k)] : null;
   function marcador() { $('spd').innerHTML = on.sub ? `${Math.max(1, Math.round(-on.y))}<em>M DE FONDO</em>` : 'A FLOTE'; puntos(); marca((AG.act() && AG.act().pil || []).some(q => Math.hypot(q[0] - on.x, q[1] - on.z) < 25) ? 'LOS PILARES DEL PANTALÁN' : 'A PULMÓN'); }
-  return { AIRE, on, base, sitio, vista, agua, fuera: devuelve, PILAR, puede, tabla, vuelve, entra, sal, step, place, cam, tick, net, bajo, marcador, monta, YO: () => YO };
+  return { AIRE, on, hombro, base, mar, macizos, pilares, fondo: (x, z) => terreno(x, z).H(0, 0), sitio, vista, agua, fuera: devuelve, PILAR, puede, tabla, vuelve, entra, sal, step, place, cam, tick, net, bajo, marcador, monta, YO: () => YO };
 })();
 window.__APN = APN;
 // su ficha (actividades.js)

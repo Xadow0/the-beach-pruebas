@@ -15,7 +15,7 @@ function setMode(m) {
   WING.g.visible = m === 'wing'; supBoard.visible = PADDLE.visible = m === 'sup'; if (WK.none) nude();
   R.foil = 0; R.foilOn = false;
   document.querySelectorAll('#modes .opt').forEach(b => b.classList.toggle('sel', b.dataset.m === m));
-  $('modeLbl').textContent = (surfB() ? 'SURF' : MODES[m].name) + ' · ' + RNAMES[RIDER_NAME].toUpperCase();
+  $('modeLbl').textContent = (surfB() ? 'SURF' : foilE() ? 'ELECTROFOIL' : MODES[m].name) + ' · ' + RNAMES[RIDER_NAME].toUpperCase();
   gearSum();
   $('bJump').textContent = MODES[m].knob;
   const lt = $('stL').querySelectorAll('text'), w = m === 'kite' ? 'COMETA' : 'ALA'; lt[1].textContent = w + ' ▶'; lt[3].textContent = '◀ ' + w;
@@ -26,10 +26,11 @@ function setMode(m) {
 // ---- LAS OLAS: rompen por un solo lado, en paralelo a la playa, como en un point break. En el Pantalán las crestas salen de la
 //      escollera, casi paralelas a la playa, y entran en serie desde fuera; el tubo corre hacia el norte (lo dibujó el usuario en el mapa); en Canet no hay olas (lo pidió el usuario); en el náutico salen de la escollera y corren hacia el sur.
 //      Cuántas, cuándo y de qué altura lo pone el azar, pero sale de la hora (Date.now): todos los de la sala ven las mismas a la vez.
-//      (x0, z0): donde empieza a romper · (x1, z1): hacia dónde corre · c: velocidad de la ola · life: segundos que dura
+//      (x0, z0): donde empieza a romper · (x1, z1): hacia dónde corre · c: velocidad de la ola
+//      life: segundos que dura (menos de 51: solo caben cuatro olas a la vez) · fin: en cuántos segundos se deshace al final
 const SPOTS = [
   { n: 'EL NÁUTICO', x0: -392, z0: -195, x1: -216, z1: -47.4, c: 3.4, life: 38, w: 9 },   // junto a la escollera, casi paralelas a la playa: donde las pintó en el mapa
-  { n: 'EL PANTALÁN', x0: 1768, z0: -175, x1: 1509, z1: 23, c: 4.6, life: 49, w: 9 },
+  { n: 'EL PANTALÁN', x0: 1722, z0: -92, x1: 1485, z1: 31, c: 3.2, life: 50, w: 9, fin: 9 },   // cerca de la arena y despacio: que se llegue pronto
 ];
 SPOTS.forEach((P, i) => {
   const n = Math.hypot(P.x1 - P.x0, P.z1 - P.z0), v = Math.hypot(P.c, SURF_VP), a = P.c / v, b = SURF_VP / v; P.i = i; P.ux = (P.x1 - P.x0) / n; P.uz = (P.z1 - P.z0) / n; P.len = v * P.life;
@@ -37,17 +38,17 @@ SPOTS.forEach((P, i) => {
   P.s0 = P.x0 * P.dx + P.z0 * P.dz - P.c * SURF_TB; P.l0 = P.x0 * P.lx + P.z0 * P.lz; P.rot = Math.atan2(P.dz, P.dx) - Math.PI / 2;
 });   // (lx, lz): a lo largo de la cresta · sd: hacia qué lado de ella corre la rotura
 let SPOT = SPOTS[0];   // el que tienes más cerca: solo se dibujan y se surfean sus olas
-const WAVES = { on: true, list: [], cyc: 40, last: '' };
+const WAVES = { on: true, list: [], cyc: 40, last: '', far: 1e9 };   // far: metros hasta las más cercanas
 const spotOf = (x, z) => { let b = null, bd = 1e9; for (const P of SPOTS) { const s = clamp((x - P.x0) * P.ux + (z - P.z0) * P.uz, 0, P.len), d = Math.hypot(x - P.x0 - P.ux * s, z - P.z0 - P.uz * s); if (d < bd) { bd = d; b = P; } } return [b, bd]; };
 const waveAl = (x, z) => (x * SPOT.lx + z * SPOT.lz - SPOT.l0) * SPOT.sd;   // metros a lo largo de la ola, desde donde empieza a romper
 function waveSet(P, cyc) {   // una ola cada trece segundos, de 2,1 a 3,4 m: todas hacen tubo; de cada tres, una es la buena
   const r = k => windRnd(cyc * 3 + P.i, 20 + k), big = Math.floor(r(9) * 3); return [0, 1, 2].map(k => ({ at: cyc * WAVES.cyc + k * 13.33 + r(k) * 1.4 + P.i * 3, amp: k === big ? 2.8 + 0.6 * r(4 + k) : 2.1 + 0.6 * r(4 + k) }));
 }
 function updateWaves() {
-  const [P, far] = spotOf(R.x, R.z); SPOT = P; WAVES.list.length = 0;
+  const [P, far] = spotOf(R.x, R.z); SPOT = P; WAVES.far = far; WAVES.list.length = 0;
   if (WAVES.on) {
     const now = Date.now() / 1000, cyc = Math.floor(now / WAVES.cyc), set = waveSet(P, cyc);
-    for (const v of [...waveSet(P, cyc - 2), ...waveSet(P, cyc - 1), ...set]) { const age = now - v.at; if (age >= 0 && age < P.life) WAVES.list.push({ at: v.at, pp: SURF_VP * (age - SURF_TB), t: age, s: P.s0 + P.c * age, amp: v.amp * smooth(0, 1.5, age) * (1 - 0.22 * age / P.life) * (1 - smooth(P.life - 15, P.life, age)) }); }
+    for (const v of [...waveSet(P, cyc - 2), ...waveSet(P, cyc - 1), ...set]) { const age = now - v.at; if (age >= 0 && age < P.life) WAVES.list.push({ at: v.at, pp: SURF_VP * (age - SURF_TB), t: age, s: P.s0 + P.c * age, amp: v.amp * smooth(0, 1.5, age) * (1 - 0.22 * age / P.life) * (1 - smooth(P.life - (P.fin || 15), P.life, age)) }); }
     // aviso al empezar cada serie, si estás por la zona
     const id = P.i + '/' + cyc; if (set.length && now > set[0].at && now < set[0].at + 3 && WAVES.last !== id) { WAVES.last = id; if (GAME.running && far < 400 && R.state !== 'walk' && !R.sw) say('¡SERIE EN ' + P.n + '!<small>' + set.length + ' olas de ' + Math.max(...set.map(v => v.amp)).toFixed(1).replace('.', ',') + ' m: ponte delante y cógelas</small>', 'info', 2); }
   }
@@ -83,11 +84,25 @@ function solidAt(x, z, mode) {
   if (window.__MUE && x > 1500) { const m = MUELLE.enBarco(x, z, 1); if (m) return m; }   // los mercantes, los pesqueros y los yates (muelle.js)
   if (window.__mov) { const m = __mov(x, z); if (m) return m; }   // el velero y las piraguas (velero.js)
   const dx = x - PIER.x, dz = z - PIER.z, u = dx * PIER.ax + dz * PIER.az, v = Math.abs(dx * PIER.az - dz * PIER.ax);   // a lo largo y a lo ancho del Pantalán
-  if (u > PIER.h0 && u < PIER.h1 && v < 11 && Math.abs(((u - PIER.h0 - 5) % 12 + 18) % 12 - 6) < 1.1) return 'un pilar del Pantalán';   // por debajo se pasa, entre fila y fila de pilares
+  if (mode !== 'kite' && v < 12 && u > 0 && u < PIER.h1 + 2) {   // por debajo se anda a lo largo y a lo ancho: solo estorba cada pilar
+    const w = dz * PIER.ax - dx * PIER.az;
+    for (const q of PIER.pies) if (Math.abs(q[0] - u) < 0.85 && Math.hypot(q[0] - u, q[1] - w) < 0.85) return 'un pilar del Pantalán';
+  } else if (u > PIER.h0 && u < PIER.h1 && v < 11 && Math.abs(((u - PIER.h0 - 5) % 12 + 18) % 12 - 6) < 1.1) return 'un pilar del Pantalán';   // con la cometa, solo entre fila y fila
   if (u > PIER.h1 && u < PIER.h1 + 115) for (const [s, w, r] of PIER.tip) if (Math.hypot(u - s, dz * PIER.ax - dx * PIER.az - w) < r) return s > PIER.h1 + 60 ? 'el faro del Pantalán' : 'la pasarela del Pantalán';
   if (v < 5.4 && u > 15 && u < 850) {
-    for (const q of PIER.bents) if (Math.abs(u - q) < 1.4) return 'un pilar del Pantalán';
+    if (mode === 'kite') for (const q of PIER.bents) if (Math.abs(u - q) < 1.4) return 'un pilar del Pantalán';
     if (u > PIER.slab[0] && u < PIER.slab[1]) return 'el tramo caído del Pantalán';
+  }
+  return null;
+}
+// la tabla de remar que toca un pilar del Pantalán lo rodea en vez de quedarse clavada: adónde la aparta
+function rodeaPilar(x, z) {
+  const dx = x - PIER.x, dz = z - PIER.z, u = dx * PIER.ax + dz * PIER.az, w = dz * PIER.ax - dx * PIER.az;
+  for (const [a, b] of PIER.pies) {
+    const d = Math.hypot(u - a, w - b);
+    if (d > 0.9) continue;
+    const n = d < 0.05 ? [1, 0] : [(u - a) / d, (w - b) / d], U = a + n[0] * 0.92, W = b + n[1] * 0.92;
+    return [PIER.x + PIER.ax * U - PIER.az * W, PIER.z + PIER.az * U + PIER.ax * W];
   }
   return null;
 }

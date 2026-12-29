@@ -7,6 +7,8 @@
 //  (Firebase: el mismo proyecto que los otros juegos, con su propia sala «kite-wing-tatanka»)
 // =====================================================================================
 const FIREBASE_CONFIG = {};
+// las partidas (partida.js) son otra sala: se entra con ?partida=xxxxxx en la dirección
+const SALA_P = (location.search.match(/[?&]partida=([a-z0-9]{6})(?:&|$)/) || [])[1] || '';
 const NET = { db: null, me: null, id: 'k' + Math.random().toString(36).slice(2, 10), peers: {}, connected: false, sendT: 0 };
 try { $('nick').value = localStorage.getItem('kite-nick') || ''; } catch (e) {}
 $el('nick').addEventListener('input', () => { try { localStorage.setItem('kite-nick', $('nick').value.trim()); } catch (e) {} });
@@ -17,7 +19,7 @@ function loadScript(src) { return new Promise((res, rej) => { const e = document
   try {
     if (!window.firebase) { await loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js'); await loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js'); }
     firebase.initializeApp(FIREBASE_CONFIG); NET.db = firebase.database();
-    NET.base = NET.db.ref('salas/kite-wing-tatanka'); NET.me = NET.base.child('players/' + NET.id);
+    NET.base = NET.db.ref(SALA_P ? 'salas/kite-wing-p-' + SALA_P : 'salas/kite-wing-tatanka'); NET.me = NET.base.child('players/' + NET.id);
     NET.db.ref('.info/connected').on('value', v => { NET.connected = !!v.val(); if (NET.connected) { NET.me.onDisconnect().remove(); NET.sendT = 0; NTX.S.full = true; } netMenu(); });
     const pl = NET.base.child('players');
     // la hora buena es la de la sala: si el reloj del móvil iba adelantado, se perdían las notas de voz
@@ -81,10 +83,11 @@ function netSend(dt) {
     const w3 = o => { const p = o.getWorldPosition(V3()), q = o.getWorldQuaternion(new T.Quaternion()); return [r2(p.x), r2(p.y), r2(p.z), r3(q.x), r3(q.y), r3(q.z), r3(q.w)]; };
     if (window.__SH && (CAR.used || inCar()) && !CAR.who) { const q = CAR.q; st.j = [r2(CAR.x), r2(CAR.y), r2(CAR.z), r3(q.x), r3(q.y), r3(q.z), r3(q.w), r2(CAR.st), r2(CAR.v), CAR.load ? 1 : 0, r2(WK.ph === 'drive' || PL.on && PL.moto && PL.s === 'moor' ? 1 : inCar() && WK.ph !== 'geton' ? CAR.seat : 0), CARS.indexOf(CAR), r2(CAR.K.ski ? CAR.fold : 1), ...SH.j()]; }
     if (window.__SH) SH.manda(st);
+    { const q = window.__APA && APARCADOS.net(); if (q) st.ca = q; }
     if (window.__TW) { const q = __TW.net(), b = __TW.base(); if (q) st.tw = q; if (b) st.tb = b; }
     if (window.__PES) { const q = PES.net(); if (q) { st.pe = q; if (q[0]) st.hid = 1; } } if (window.__APN) { const q = APN.net(), a = ANCLA.net(); if (q) { st.ap = q; st.hid = 1; } if (a) st.an = a; } if (window.__BUC) { const q = BUC.net(); if (q) { st.bu = q; st.hid = 1; } }
     if (window.__KET) { const q = KET.net(); if (q) { st.vl = q; if (q[0] || q[7]) st.hid = 1; } }
-    if (WK.ph === 'sled' && WK.sled) st.sl = WK.sled; { const q = pierNet(); if (q) st.sw = q; else if (NAD.on()) st.sw = NAD.S.clava ? [3, r2(NAD.S.th)] : [1, 0]; } { const q = KAY.net(); if (q) st.kj = q; } { const q = polNet(); if (q) st.pc = q; } { const q = CTL.net(); if (q) st.ct = q; } { const q = VUELCO.net(); if (q) st.vq = q; } { const q = MOTOX.net(); if (q) st.mx = q; } { const q = window.__FUT && FUT.net(); if (q) Object.assign(st, q); }
+    if (WK.ph === 'sled' && WK.sled) st.sl = WK.sled; { const q = pierNet(), C = NADO.C; if (q) { st.sw = q; if (q[0] === 3 && C.tr && C.f === 1) st.mt = [C.tr.n, r2(C.u)]; } else if (NAD.on()) st.sw = NAD.S.clava ? [3, r2(NAD.S.th)] : [1, 0]; } { const q = KAY.net(); if (q) st.kj = q; } { const q = polNet(); if (q) st.pc = q; } { const q = CTL.net(); if (q) st.ct = q; } { const q = VUELCO.net(); if (q) st.vq = q; } { const q = MOTOX.net(); if (q) st.mx = q; } { const q = window.__FUT && FUT.net(); if (q) Object.assign(st, q); }
     { const q = window.__CRO && CRONO.net(); if (q) st.bg = q; }
     if (window.__GRU) GRUAS.net(st);
     if (window.__CAR) CARRES.net(st);
@@ -95,7 +98,7 @@ function netSend(dt) {
     { const q = window.__VOL && VOLEY.net(); if (q) st.vo = q; }
     { const q = window.__SEN && SENTAR.net(); if (q) st.ba = q; }
     { const q = window.__GOL && MINIGOLF.net(); if (q) st.mg = q; }
-    st.wk = [r2(WK.sp), r2(WK.gait % (2 * TAU)), r2(WK.cr), r2(WK.carry), r2(WK.right), r2(WK.mix), r2(WK.kg), r2(WK.pu || 0), r2(WK.sl || 0), r2(WK.gp || 0), WK.ph === 'arrest' && WK.t > 0.9 ? 1 : 0, WK.pz || 0]; st.vd = VID.vista(); if (VID.kind() && WK.ph === 'free') st.ob = VID.kind(); { const q = TR.net(); if (q) st.tv = q; } st.b = w3(boardGroup); if (GAME.mode !== 'kite') st.g = w3(handObj());
+    st.wk = [r2(WK.sp), r2(WK.gait % (2 * TAU)), r2(WK.cr), r2(WK.carry), r2(WK.right), r2(WK.mix), r2(WK.kg), r2(WK.pu || 0), r2(WK.sl || 0), r2(WK.gp || 0), WK.ph === 'arrest' && WK.t > 0.9 ? 1 : 0, WK.pz || 0]; st.vd = VID.vista(); if (VID.V.mano && (WK.ph === 'free' || FUSIL.S.on)) st.ob = VID.V.mano; { const q = TR.net(); if (q) st.tv = q; } st.b = w3(boardGroup); if (GAME.mode !== 'kite') st.g = w3(handObj());
   }
   if (GAME.mode === 'kite') { const k = KITE.pos, q = KITE.g.quaternion; st.k = [r2(k.x), r2(k.y), r2(k.z)]; st.kq = [r3(q.x), r3(q.y), r3(q.z), r3(q.w)]; st.kd = GEAR.kd || ''; }
   if (window.__EQ) Object.assign(st, __EQ.net());
@@ -154,7 +157,7 @@ function buildPeer(P) {
     kite = COMETAS.viste(KITE.g.clone(true), st.kd); kite.visible = true; scene.add(kite);
     const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.BufferAttribute(new Float32Array(8 * 3), 3));
     lines = new T.LineSegments(lg, new T.LineBasicMaterial({ color: 0xe9e9e2, transparent: true, opacity: 0.85 })); lines.frustumCulled = false; scene.add(lines);
-  } else if (!isSurf(st.sb) || st.m !== 'sup') { wing = st.m === 'sup' ? PADDLE.clone(true) : makeWingFor(st.w); wing.visible = true; bodyG.add(wing); }
+  } else if (!sinRemo(st.sb) || st.m !== 'sup') { wing = st.m === 'sup' ? PADDLE.clone(true) : makeWingFor(st.w); wing.visible = true; bodyG.add(wing); }
   const label = makeLabel(st.n || 'Rider'); scene.add(inn, label);   // al final: si algo falla antes, no se queda una figura suelta
   return { board, inn, bodyG, h, kite, lines, wing, label, key: [P.ch, !!RIDERS[P.ch], st.m, st.kb, st.fb, st.sb, st.w, st.n, st.kd].join('|') };
 }
@@ -164,7 +167,7 @@ function posePeer(V, st, t) {
   const sv = { yaw: R.yaw, power: R.power, v: R.v, charge: R.charge, state: R.state, air: R.air, surge: R.surge, surf: R.surf, pad: R.pad, padK: R.padK, padS: R.padS, sw: R.sw }, pp = PADDLE.position.clone(), pq = PADDLE.quaternion.clone(), sm = GAME.mode, sw = WK.mix;
   const wp = WING.g.position.clone(), wq = WING.g.quaternion.clone(), hz = WING.handles.map(o => o.position.z), gsb = GEAR.sb; GEAR.sb = st.sb;
   R.yaw = st.yw; R.surf = st.sf || 0; R.power = st.pw; R.v = st.v; R.charge = st.c; R.state = ['ride', 'air', 'fallen'][st.s] || 'ride'; R.air = st.s === 1 ? { grab: 0 } : null; R.surge = 0; R.pad = st.pd || 0; R.padK = st.pk || 0; R.padS = st.ps || 1; R.sw = st.tk || st.ai ? { tk: st.tk || 0, air: st.ai ? { g: st.ai - 1 } : null } : null; GAME.mode = st.m;
-  try { if (st.kj && st.kj[4] && PIR.L[st.kj[0]]) { PIR.postura(PIR.L[st.kj[0]], J); J.gF = J.gB = 1; } else if (st.pa) SH.postura(st.pa[1], t); else if (st.sl) poseSled(st.sl, t); else if (st.sw && st.sw[0] < 4) posePL(st.sw[0], st.sw[1], V.h, t); else if (st.s === 3 && st.j && st.j[10] > 0.5) poseSeat(st.j[7], t, (CARS[st.j[11]] || JEEP).K.quad, CARS[st.j[11]] || JEEP); else if (st.ba && window.__SEN) SENTAR.posa(V, st, t); else if (st.te && st.wk && window.__TEN) TENIS.posa(V, st, t); else if (st.vo && st.wk && window.__VOL) VOLEY.posa(V, st, t); else if (st.mg && st.wk && window.__GOL) MINIGOLF.posa(V, st, t); else if (st.sk && window.__SKA) SKATE.posa(V, st, t); else if (st.s === 3 && st.wk) { const w = st.wk; J.gF = J.gB = 1; if (w[9] > 0.8 && V.h && !V.h.rx && !V.gq) { V.gq = 1; PEL.impacto(V.h, Math.PI, 0, 0.9); } else if (w[9] < 0.5) V.gq = 0; poseWalk({ sp: w[0], gait: V.gait || 0, cr: w[2], carry: w[3], right: w[4], kg: w[6], pu: w[7] || 0, sl: w[8] || 0, hob: st.ob, pz: w[11], gp: w[9] || 0, hu: w[10] || 0 }, V.h, st.m, t); if (st.sw) posePL(4, st.sw[1], V.h, t); } else computePose(t); poseHuman(V.h, J); }
+  try { if (st.kj && st.kj[4] && PIR.L[st.kj[0]]) { PIR.postura(PIR.L[st.kj[0]], J); J.gF = J.gB = 1; } else if (st.pa) SH.postura(st.pa[1], t); else if (st.sl) poseSled(st.sl, t); else if (st.sw && st.mt) MORTAL.posa(st.mt[0], clamp(st.mt[1], 0, 1), V.h, t); else if (st.sw && st.sw[0] < 4) posePL(st.sw[0], st.sw[1], V.h, t); else if (st.s === 3 && st.j && st.j[10] > 0.5) poseSeat(st.j[7], t, (CARS[st.j[11]] || JEEP).K.quad, CARS[st.j[11]] || JEEP); else if (st.ba && window.__SEN) SENTAR.posa(V, st, t); else if (st.te && st.wk && window.__TEN) TENIS.posa(V, st, t); else if (st.vo && st.wk && window.__VOL) VOLEY.posa(V, st, t); else if (st.mg && st.wk && window.__GOL) MINIGOLF.posa(V, st, t); else if (st.sk && window.__SKA) SKATE.posa(V, st, t); else if (st.s === 3 && st.wk) { const w = st.wk; J.gF = J.gB = 1; if (w[9] > 0.8 && V.h && !V.h.rx && !V.gq) { V.gq = 1; PEL.impacto(V.h, Math.PI, 0, 0.9); } else if (w[9] < 0.5) V.gq = 0; poseWalk({ sp: w[0], gait: V.gait || 0, cr: w[2], carry: w[3], right: w[4], kg: w[6], pu: w[7] || 0, sl: w[8] || 0, hob: st.ob, pz: w[11], gp: w[9] || 0, hu: w[10] || 0 }, V.h, st.m, t); if (st.sw) posePL(4, st.sw[1], V.h, t); } else computePose(t); poseHuman(V.h, J); }
   finally { GEAR.sb = gsb; WK.mix = sw; Object.assign(R, sv); GAME.mode = sm; PADDLE.position.copy(pp); PADDLE.quaternion.copy(pq); WING.g.position.copy(wp); WING.g.quaternion.copy(wq); WING.handles.forEach((o, i) => o.position.z = hz[i]); }
 }
 const pt2 = { a: V3(), b: V3(), c: V3(), v: V3(), q: new T.Quaternion() };
@@ -214,6 +217,7 @@ function muevePeer(P, dt, t) {
 function crewList() { return Object.values(NET.peers).filter(P => P.st && P.st.p && performance.now() - P.seen < 6000); }
 function crewNear() { const l = crewList(); return l.length ? Math.min(...l.map(P => Math.hypot(P.st.x - R.x, P.st.z - R.z))) : 0; }
 function toCrew(quiet) {
+  if (PARTIDA.quieto()) return;
   const l = crewList();
   if (!l.length) { if (!quiet) say('NO HAY NADIE MÁS<small>pasa el enlace y entrad a la vez</small>', 'info', 2); return; }
   NET.crewI = ((NET.crewI || 0) + 1) % l.length;

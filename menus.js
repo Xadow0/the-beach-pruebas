@@ -135,12 +135,13 @@ const MENUS = (() => {
     true,
   );
 
-  // ---- correr, cuando el botón grande sirve para otra cosa, y salir a la arena
+  // ---- correr, siempre en la esquina, y salir a la arena
   {
     const b = $('bRun'),
       on = e => {
         e.preventDefault();
         IN.btn.corre = true;
+        VID.toque();   // muchos toques seguidos: puñetazos
         b.classList.add('on');
       },
       off = () => {
@@ -211,7 +212,7 @@ const MENUS = (() => {
 
   // ---- mientras se juega: el dibujo de cada botón según lo que pone, y qué se ve
   const GRANDES = ['bJump', 'bExit', 'bRun', 'bArena'],
-    SUBIR = ['bLad', 'bWake', 'bKet', 'bPes', 'bBuc', 'bDoc', 'bFut', 'bTen', 'bVol', 'bBas', 'bPis', 'bGru', 'bCar', 'bCaj', 'bSil', 'bGol', 'bVar', 'bSka', 'bRem', 'bBot', 'bApn'],
+    SUBIR = ['bLad', 'bWake', 'bKet', 'bPes', 'bBuc', 'bDoc', 'bFut', 'bTen', 'bVol', 'bBas', 'bPis', 'bGru', 'bCar', 'bCaj', 'bSil', 'bGol', 'bVar', 'bSka', 'bArp', 'bRem', 'bBot', 'bApn'],
     BARRAS = '#ketBar button, #pesBar button, #bucBar button, .wbt button',
     OSC = '#0d1620';
   const EN_MARCHA = new Set(['drive', 'pass', 'sled', 'ketch', 'pesca', 'bbuc', 'buzo', 'boat']);
@@ -227,7 +228,11 @@ const MENUS = (() => {
     clase('pie', pie);
     clase('nada', !$('spd').querySelector('em'));
     clase('cero', $('score').textContent === '0');
-    $('bRun').hidden = !toma || WK.ph !== 'free';
+    // andando, correr tiene su botón fijo; lo que se puede coger o a lo que subirse sale al lado, sin quitárselo de debajo del dedo
+    const corre = pie && (WK.ph === 'free' || PL.on && PL.s === 'top') && !$('hud').matches('.fut, .gru');
+    clase('corre', corre);
+    clase('toma', toma);
+    $('bRun').hidden = !corre;
     if ($('bRun').hidden) IN.btn.corre = false;
     $('bArena').hidden = a || R.toShore || R.leave > 0;
     for (const id of GRANDES) {

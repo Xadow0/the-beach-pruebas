@@ -5,8 +5,8 @@
 const MAPA = (() => {
   // [cómo empieza en PLACES, icono, nombre, dónde, qué se hace, grupo]
   const FICHAS = [
-    ['Material Puerto', 'kite', 'Kite, wing y pádel', 'Playa del Puerto', 'Coge el material en la arena y sal a navegar', 'Agua'],
-    ['Material Canet', 'kite', 'Kite, wing y pádel', 'Playa de Canet', 'Coge el material en la arena y sal a navegar', 'Agua'],
+    ['Material Puerto', 'kite', 'Kite, wing y electrofoil', 'Playa del Puerto', 'Coge el material en la arena y sal a navegar', 'Agua'],
+    ['Material Canet', 'kite', 'Kite, wing y electrofoil', 'Playa de Canet', 'Coge el material en la arena y sal a navegar', 'Agua'],
     ['Tablas de surf', 'surf', 'Surf', 'Playa sur del Puerto', 'Coge una tabla y entra a las olas', 'Agua'],
     ['Tablas Pantalán', 'surf', 'Surf', 'Pantalán', 'Coge una tabla y entra a las olas', 'Agua'],
     ['Olas Pantalán', 'ripple', 'Directo a las olas', 'Pantalán', 'Apareces ya en el agua', 'Agua'],
@@ -17,6 +17,7 @@ const MAPA = (() => {
     ['Moto de agua Puerto', 'jetski', 'Moto de rescate', 'Playa del Puerto', 'La moto amarilla de los socorristas', 'Motor'],
     ['Barca de wake', 'wake', 'Wakeboard', 'Náutico', 'Llévala tú o haz wake detrás', 'Motor'],
     ['El velero', 'sailboat', 'Velero', 'Náutico', 'Sube a bordo y navega', 'Barcos'],
+    ['Zodiac de rescate', 'jetski', 'Zodiac de rescate', 'Náutico', 'Te sube y sales a rescatar', 'Barcos'],
     ['La barca de pesca', 'fish-hook', 'Barca de pesca', 'Náutico', 'Lleva la barca o echa la caña', 'Barcos'],
     ['Vóley Pantalán', 'ball-volleyball', 'Vóley', 'Paseo del Pantalán', 'Dos contra dos, solo o con amigos', 'Tierra'],
     ['Vóley Puerto', 'ball-volleyball', 'Vóley', 'Playa del Puerto', 'Dos contra dos, solo o con amigos', 'Tierra'],
@@ -37,9 +38,9 @@ const MAPA = (() => {
     ['Playa del Puerto', 'beach', 'Playa del Puerto', '', '', 'Sitios'], ['Playa sur', 'beach', 'Playa sur', 'Puerto', '', 'Sitios'], ['Desembocadura', 'ripple', 'Desembocadura', 'Río Palancia', '', 'Sitios'], ['Náutico', 'anchor', 'Náutico', 'Canet', '', 'Sitios'],
     ['Canet · torre 1', 'beach', 'Canet, torre 1', '', '', 'Sitios'], ['Canet · torre 2', 'beach', 'Canet, torre 2', '', '', 'Sitios'], ['Canet · torre 3', 'beach', 'Canet, torre 3', '', '', 'Sitios'], ['Almardà', 'beach', 'Almardà', '', '', 'Sitios'], ['Mar adentro', 'ripple', 'Mar adentro', '', '', 'Sitios'],
   ], GRUPOS = [['Agua', 'En el agua', '#19b5d8'], ['Motor', 'A motor', '#ff8a2b'], ['Barcos', 'Barcos', '#7b6cf0'], ['Tierra', 'Por tierra', '#e2582a'], ['Sitios', 'Sitios', '#5f7a86']], COLOR = Object.fromEntries(GRUPOS.map(g => [g[0], g[2]]));
-  const junto = c => () => { const d = (c.K.door ? c.K.door[1] : 0.8) + 0.9, q = [1, -1].map(s => [c.x + Math.sin(c.h) * d * s, c.z - Math.cos(c.h) * d * s]).find(p => footOK(...p)) || nearestSpot(c.x + 1.5, c.z + 1.5, footOK, 40); if (!q) return; BIG.was = false; closeMap(); landAt(...q); WK.cy = R.h = Math.atan2(c.z - q[1], c.x - q[0]); };
+  const junto = c => () => { if (PARTIDA.quieto()) return; const d = (c.K.door ? c.K.door[1] : 0.8) + 0.9, q = [1, -1].map(s => [c.x + Math.sin(c.h) * d * s, c.z - Math.cos(c.h) * d * s]).find(p => footOK(...p)) || nearestSpot(c.x + 1.5, c.z + 1.5, footOK, 40); if (!q) return; BIG.was = false; closeMap(); landAt(...q); WK.cy = R.h = Math.atan2(c.z - q[1], c.x - q[0]); };
   function lista() {   // todo lo que hay ahora, con su ficha
-    const L = PLACES.map((p, i) => { const f = FICHAS.find(f => p[0].startsWith(f[0])), m = p[0].match(/^(\P{L}+?)\s+(.*)$/u); return { id: 'p' + i, x: p[1], z: p[2], ic: f ? f[1] : 'map-pin', n: f ? f[2] : m ? m[2] : p[0], d: f ? f[3] : '', q: f ? f[4] : '', g: f ? f[5] : m ? 'Agua' : 'Sitios', ir: () => { const b = bigEl.querySelector(`.bmP button[data-i="${i}"]`); if (b) b.click(); } }; });
+    const L = PLACES.map((p, i) => { const f = FICHAS.find(f => p[0].startsWith(f[0])), m = p[0].match(/^(\P{L}+?)\s+(.*)$/u); return { id: 'p' + i, x: p[1], z: p[2], ic: f ? f[1] : 'map-pin', n: f ? f[2] : m ? m[2] : p[0], d: f ? f[3] : '', q: f ? f[4] : '', g: f ? f[5] : m ? 'Agua' : 'Sitios', ir: () => irSitio(i) }; });
     for (const [id, c, ic, n] of [['jeep', JEEP, 'car-4wd', '4x4'], ['quad', CARS.find(c => c.K === QUAD.K), 'quad', 'Quad']]) if (c && !c.who && !(c === CAR && inCar())) L.push({ id, x: c.x, z: c.z, ic, n, d: 'Donde esté aparcado', q: 'Apareces al lado: súbete con el botón naranja', g: 'Tierra', ir: junto(c) });
     return L;
   }
